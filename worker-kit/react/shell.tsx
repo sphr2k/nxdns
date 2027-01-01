@@ -16,18 +16,30 @@ import UserAvatar from "@react-spectrum/s2/icons/UserAvatar";
 import { style } from "@react-spectrum/s2/style" with { type: "macro" };
 import { useQuery } from "@tanstack/react-query";
 import { Outlet, useRouter, useRouterState } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import type { App } from "./app";
 import { SIGNED_OUT } from "./queries";
 
 const SETTINGS = "/settings";
+
+/** The place next to the page title. */
+const ActionSlot = createContext<HTMLElement | null>(null);
+
+/** What a page offers as a whole, such as adding an entry. Shows next to the page title. */
+export function PageAction({ children }: { children: ReactNode }) {
+  const slot = useContext(ActionSlot);
+  return slot && createPortal(children, slot);
+}
 
 /** The frame around every page. On a phone, a menu takes the place of the sidebar. */
 export function Shell({ app }: { app: App }) {
   const { name, icon, sections, settings, signIn } = app;
   const router = useRouter();
   const path = useRouterState({ select: ({ location }) => location.pathname });
-  const title = path === SETTINGS ? "Settings" : sections.find((section) => section.path === path)?.label;
+  const section = sections.find((section) => section.path === path);
+  const title = path === SETTINGS ? "Settings" : section?.label;
+  const [actionSlot, setActionSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
     document.title = title ? `${title} · ${name}` : name;
   }, [title, name]);
@@ -103,9 +115,18 @@ export function Shell({ app }: { app: App }) {
             borderTopEndRadius: { default: "xl", md: "none" },
           })}
         >
-          <div className={style({ maxWidth: 960, marginX: "auto" })}>
-            {title && <h1 className={style({ font: "heading-lg", marginTop: 0, marginBottom: 24 })}>{title}</h1>}
-            <Outlet />
+          <div
+            className={style({ maxWidth: { default: 640, isWide: 896 }, marginX: "auto" })({
+              isWide: section?.isWide,
+            })}
+          >
+            <div className={style({ display: "flex", alignItems: "center", gap: 16, minHeight: 40, marginBottom: 24 })}>
+              <h1 className={style({ font: "heading-lg", margin: 0, flexGrow: 1 })}>{title}</h1>
+              <div ref={setActionSlot} className={style({ flexShrink: 0 })} />
+            </div>
+            <ActionSlot value={actionSlot}>
+              <Outlet />
+            </ActionSlot>
           </div>
         </main>
       </div>

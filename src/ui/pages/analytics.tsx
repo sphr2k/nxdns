@@ -3,9 +3,10 @@ import { style } from "@react-spectrum/s2/style" with { type: "macro" };
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { type ReactNode, useDeferredValue, useState } from "react";
 import type { Summary } from "../../contract";
+import { Bar, Block, Page, Row, Rows } from "../../../worker-kit/react";
 import { api, useReasonNames } from "../api";
 import { AreaChart } from "../chart";
-import { Bar, Block, DevicePicker, DomainName, Favicon, Page, Row, Rows } from "../components";
+import { DevicePicker, DomainName, Favicon, filterPicker } from "../components";
 import { number } from "../format";
 
 const PERIODS = [
@@ -39,6 +40,7 @@ export default function AnalyticsPage() {
           aria-label="Period"
           items={PERIODS}
           value={filter.hours}
+          styles={filterPicker}
           onChange={(hours) => setFilter((others) => ({ ...others, hours: Number(hours) }))}
         >
           {({ id, label }) => <PickerItem id={id}>{label}</PickerItem>}
@@ -52,48 +54,49 @@ export default function AnalyticsPage() {
           opacity: { isStale: 0.6 },
         })({ isStale: filter !== loaded })}
       >
-        <div className={style({ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 16 })}>
-          <Stat value={number(total)} label="queries" />
-          <Stat value={number(blocked)} label="blocked" isBlocked />
-          <Stat value={`${(total ? (blocked / total) * 100 : 0).toFixed(1)}%`} label="of queries blocked" />
-        </div>
-        <Block title="Queries over time">
-          <AreaChart
-            label="Queries over time. Use the arrow keys to read values."
-            points={toPoints(data.series, loaded.hours)}
-          />
-        </Block>
+        <dl
+          className={style({
+            display: "grid",
+            gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+            gap: 16,
+            margin: 0,
+            paddingY: 16,
+            borderWidth: 0,
+            borderTopWidth: 1,
+            borderBottomWidth: 1,
+            borderStyle: "solid",
+            borderColor: "gray-200",
+          })}
+        >
+          <Stat label="Queries" value={number(total)} />
+          <Stat label="Blocked" value={number(blocked)} />
+          <Stat label="Block rate" value={`${(total ? (blocked / total) * 100 : 0).toFixed(1)}%`} />
+        </dl>
+        <AreaChart title="Queries over time" points={toPoints(data.series, loaded.hours)} />
         <div
           className={style({
             display: "grid",
             gridTemplateColumns: { default: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" },
-            columnGap: 24,
+            columnGap: 32,
             rowGap: 40,
           })}
         >
           <TopList
             title="Resolved domains"
-            text="Allowed, because no list contains them or the allowlist does."
             rows={data.allowed}
             media={(name) => <Favicon domain={name} />}
+            describe={(name) => <DomainName domain={name} />}
           />
           <TopList
             title="Blocked domains"
-            text="Blocked by a blocklist or the denylist."
             rows={data.blocked}
             media={(name) => <Favicon domain={name} />}
-            accent="blocked"
+            describe={(name) => <DomainName domain={name} />}
           />
-          <TopList
-            title="Reasons for blocking"
-            text="The lists that blocked the most queries."
-            rows={data.reasons}
-            describe={(reason) => names([reason])}
-          />
-          <TopList title="Devices" text="Devices making the queries." rows={data.devices} />
+          <TopList title="Reasons for blocking" rows={data.reasons} describe={(reason) => names([reason])} />
+          <TopList title="Devices" rows={data.devices} />
           <TopList
             title="Root domains"
-            text="All queries for a domain and its subdomains."
             rows={data.roots}
             media={(name) => <Favicon domain={name} />}
             describe={(name) => <DomainName domain={`*.${name}`} />}
@@ -104,40 +107,37 @@ export default function AnalyticsPage() {
   );
 }
 
-const Stat = ({ value, label, isBlocked }: { value: string; label: string; isBlocked?: boolean }) => (
+const Stat = ({ label, value }: { label: string; value: string }) => (
   <div>
-    <div
+    <dt className={style({ font: "ui-sm", color: "neutral-subdued" })}>{label}</dt>
+    <dd
       className={style({
-        font: { default: "title-xl", md: "title-3xl" },
-        color: { default: "neutral", isBlocked: "negative" },
+        font: { default: "title-xl", md: "title-2xl" },
+        margin: 0,
         fontVariantNumeric: "tabular-nums",
-      })({ isBlocked })}
+      })}
     >
       {value}
-    </div>
-    <div className={style({ font: "body-sm" })}>{label}</div>
+    </dd>
   </div>
 );
 
 interface TopListProps {
   title: string;
-  text: string;
   rows: Summary["devices"];
   media?: (name: string) => ReactNode;
   describe?: (name: string) => ReactNode;
-  accent?: "blocked";
 }
 
-const TopList = ({ title, text, rows, media, describe = (name) => name, accent }: TopListProps) => (
-  <Block title={title} text={text}>
+const TopList = ({ title, rows, media, describe = (name) => name }: TopListProps) => (
+  <Block title={title}>
     <Rows empty="No data yet.">
       {rows.map(({ name, hits }) => (
         <Row
           key={name}
           media={media?.(name)}
           title={describe(name)}
-          accent={accent}
-          actions={<span className={style({ font: "body-sm" })}>{number(hits)}</span>}
+          actions={<span className={style({ font: "ui", fontVariantNumeric: "tabular-nums" })}>{number(hits)}</span>}
         />
       ))}
     </Rows>

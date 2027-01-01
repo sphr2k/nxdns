@@ -15,6 +15,8 @@ export interface Section {
   /** An icon of React Spectrum. */
   icon: ComponentType;
   page: ComponentType;
+  /** For tables and charts, which need more room than lists and forms. */
+  isWide?: boolean;
 }
 
 /** What an application has. How that looks, on a phone too, is up to the shell. */

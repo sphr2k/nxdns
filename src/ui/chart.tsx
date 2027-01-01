@@ -9,7 +9,9 @@ import {
   PointElement,
   Tooltip,
 } from "chart.js";
-import { type KeyboardEvent, useEffect, useRef, useSyncExternalStore } from "react";
+import { type KeyboardEvent, useEffect, useRef } from "react";
+import { Block } from "../../worker-kit/react";
+import { useMedia } from "./media";
 
 Chart.register(CategoryScale, Filler, LinearScale, LineController, LineElement, PointElement, Tooltip);
 
@@ -20,22 +22,12 @@ const SERIES = [
   { key: "total", label: "All", color: style({ backgroundColor: "informative" }) },
 ] as const;
 
-const darkMode = matchMedia("(prefers-color-scheme: dark)");
-const useDarkMode = () =>
-  useSyncExternalStore(
-    (onChange) => {
-      darkMode.addEventListener("change", onChange);
-      return () => darkMode.removeEventListener("change", onChange);
-    },
-    () => darkMode.matches,
-  );
-
 /** All and blocked queries as areas. Canvas knows no tokens, so the colors come from the legend. */
-export function AreaChart({ label, points }: { label: string; points: Point[] }) {
+export function AreaChart({ title, points }: { title: string; points: Point[] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const legend = useRef<HTMLUListElement>(null);
   const chart = useRef<Chart<"line", number[], string>>(null);
-  const isDark = useDarkMode();
+  const isDark = useMedia("(prefers-color-scheme: dark)");
 
   useEffect(() => {
     const dots = [...legend.current!.querySelectorAll("[data-color]")];
@@ -88,40 +80,42 @@ export function AreaChart({ label, points }: { label: string; points: Point[] })
     show(Math.min(points.length - 1, Math.max(0, from + step)));
   };
 
+  const colors = (
+    <ul
+      ref={legend}
+      className={style({
+        font: "ui-sm",
+        color: "neutral-subdued",
+        // The color of the grid. There is no border here.
+        borderColor: "gray-200",
+        display: "flex",
+        gap: 16,
+        margin: 0,
+        padding: 0,
+        listStyleType: "none",
+      })}
+    >
+      {SERIES.map(({ key, label, color }) => (
+        <li key={key} className={style({ display: "flex", alignItems: "center", gap: 8 })}>
+          <span data-color className={`${color} ${style({ size: 8, borderRadius: "full" })}`} />
+          {label}
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
-    <div className={style({ display: "flex", flexDirection: "column", gap: 12 })}>
+    <Block title={title} action={colors}>
       <div className={style({ position: "relative", height: 224 })}>
         <canvas
           ref={canvas}
           role="img"
           tabIndex={0}
-          aria-label={label}
+          aria-label={`${title}. Use the arrow keys to read values.`}
           onKeyDown={onKeyDown}
           onBlur={() => show(null)}
         />
       </div>
-      <ul
-        ref={legend}
-        className={style({
-          font: "ui-sm",
-          color: "neutral-subdued",
-          // The color of the grid. There is no border here.
-          borderColor: "gray-200",
-          display: "flex",
-          justifyContent: "center",
-          gap: 16,
-          margin: 0,
-          padding: 0,
-          listStyleType: "none",
-        })}
-      >
-        {SERIES.map(({ key, label, color }) => (
-          <li key={key} className={style({ display: "flex", alignItems: "center", gap: 8 })}>
-            <span data-color className={`${color} ${style({ size: 8, borderRadius: "full" })}`} />
-            {label}
-          </li>
-        ))}
-      </ul>
-    </div>
+    </Block>
   );
 }
