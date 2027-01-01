@@ -3,6 +3,7 @@ import { reset } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { vi } from "vitest";
+import { createClient } from "../src/client";
 import { DNS_TYPE } from "../src/dns-message";
 import type { WorkerEnv } from "../src/env";
 
@@ -59,13 +60,15 @@ export async function startWorker(overrides: Partial<WorkerEnv> = {}) {
     /** The same storage, seen by another isolate. */
     restart: async () => void (worker = await load()),
     scheduled: () => worker.scheduled({} as ScheduledController, workerEnv),
-    /** A request of the dashboard after the login. */
-    api: (method: string, path: string, body?: unknown) =>
-      call(`/api/${path}`, {
-        method,
-        headers: { "cf-access-jwt-assertion": token, origin: ORIGIN },
-        ...(body !== undefined && { body: JSON.stringify(body) }),
-      }),
+    /** The client of the dashboard after the login. */
+    api: createClient({
+      fetch: (path, init) => {
+        const headers = new Headers(init.headers);
+        headers.set("cf-access-jwt-assertion", token);
+        headers.set("origin", ORIGIN);
+        return call(path, { ...init, headers });
+      },
+    }),
     /** Answers of an upstream. */
     upstream: (answers: DnsPacket.ResourceRecord[], headers: Record<string, string> = {}) => {
       web["https://cloudflare-dns.com/dns-query"] = async (request) => {
@@ -96,8 +99,7 @@ export function serveLists({ web }: TestWorker) {
 
 /** Creates a device and returns its key. */
 export async function addDevice(worker: TestWorker, name = "phone"): Promise<string> {
-  const { key } = await (await worker.api("POST", "devices", { name })).json<{ key: string }>();
-  return key;
+  return (await worker.api.devices.add({ name })).key;
 }
 
 export const createQuery = (name: string, type: DnsPacket.RecordType = "A", packet: DnsPacket.Packet = {}) =>

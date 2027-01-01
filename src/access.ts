@@ -22,7 +22,6 @@ export async function isAuthenticated(request: Request, env: WorkerEnv): Promise
   }
 }
 
-/** Access sends its cookie with requests from other sites too, so a change must come from the dashboard. */
-export function isFromDashboard(request: Request, url: URL): boolean {
-  return request.method === "GET" || request.headers.get("origin") === url.origin;
-}
+/** Access sends its cookie with requests from other sites too. A POST from there has another origin. */
+export const isFromDashboard = (request: Request, url: URL): boolean =>
+  request.method === "POST" && request.headers.get("origin") === url.origin;

@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex" />
     <title>nxdns</title>
     <link rel="icon" href="/icon.svg" />
-    <script type="module" src="/src/ui/app.js"></script>
+    <script type="module" src="/src/ui/app.ts"></script>
   </head>
   <body>
     <main id="app" hidden>
@@ -112,9 +112,10 @@
               <p>Never blocked, including every subdomain, even if a blocklist contains it.</p>
             </header>
             <section>
-              <form class="bar" data-add="allow">
+              <form class="bar" id="allow-form">
                 <input
                   class="input grow"
+                  id="allow-domain"
                   aria-label="Domain"
                   placeholder="example.com"
                   autocapitalize="none"
@@ -124,7 +125,7 @@
                 <button class="btn">Allow</button>
               </form>
             </section>
-            <section><ol class="item-group" data-list="allow"></ol></section>
+            <section><ol class="item-group" id="allow-list"></ol></section>
           </div>
         </div>
 
@@ -135,9 +136,10 @@
               <p>Always blocked, including every subdomain.</p>
             </header>
             <section>
-              <form class="bar" data-add="deny">
+              <form class="bar" id="deny-form">
                 <input
                   class="input grow"
+                  id="deny-domain"
                   aria-label="Domain"
                   placeholder="ads.example.com"
                   autocapitalize="none"
@@ -147,7 +149,7 @@
                 <button class="btn">Block</button>
               </form>
             </section>
-            <section><ol class="item-group" data-list="deny"></ol></section>
+            <section><ol class="item-group" id="deny-list"></ol></section>
           </div>
         </div>
 

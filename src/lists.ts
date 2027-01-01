@@ -1,20 +1,15 @@
 import { BLOCKLIST_PREFIX, sumOfBits, useBlocklist } from "./blocklist";
 import catalog from "./catalog.json";
+import type { ListMeta } from "./contract";
 import { isDomain, withParents } from "./domain";
 import type { WorkerEnv } from "./env";
-import { HttpError } from "./http";
 
 type List = (typeof catalog)[number];
 
-export interface ListMeta {
-  id: string;
-  count: number;
-  bytes: number;
-  /** The first 16 hex digits of the SHA-256 of the stored text. */
-  version: string;
-  updatedAt: string;
-}
 type Meta = Record<string, ListMeta>;
+
+/** A list that is needed now cannot be downloaded. The message is for the user. */
+export class DownloadError extends Error {}
 
 interface Download {
   text: string;
@@ -132,7 +127,7 @@ export async function prepareLists(env: WorkerEnv, ids: string[]): Promise<void>
     try {
       downloads.push(await download(list));
     } catch (error) {
-      throw new HttpError(502, `${list.name} could not be downloaded: ${messageOf(error)}`);
+      throw new DownloadError(`${list.name} could not be downloaded: ${messageOf(error)}`);
     }
   }
   const exists = (await blocklistKeys(env)).includes(BLOCKLIST_PREFIX + sumOfBits(ids));

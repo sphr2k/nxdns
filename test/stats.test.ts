@@ -10,63 +10,72 @@ interface Query {
 async function startWithRows(rows: (query: string) => Record<string, string | number>[]) {
   const queries: Query[] = [];
   const query = async (query: Query) => (queries.push(query), { data: rows(query.query) });
-  const worker = await startWorker({ ANALYTICS: { query } } as object);
-  const get = async (path: string) => (await worker.api("GET", path)).json<any>();
-  return { get, queries };
+  const { api } = await startWorker({ ANALYTICS: { query } } as object);
+  return { log: api.log, queries };
 }
 
-test("a row with several reasons counts for each of them", async () => {
-  const { get, queries } = await startWithRows((query) => {
-    if (query.includes("blob2 AS name")) {
+test("a summary", async () => {
+  const { log, queries } = await startWithRows((query) => {
+    if (query.includes("toStartOfHour")) return [{ time: "7200", total: "9", blocked: 8 }];
+    if (query.includes("index1, blob2")) {
       return [
-        { name: "hagezi-pro,oisd-big", hits: "5" },
-        { name: "oisd-big", hits: 2 },
-        { name: "denylist", hits: 1 },
+        { index1: "phone", blob2: "hagezi-pro,oisd-big", total: "5", blocked: "5" },
+        { index1: "phone", blob2: "", total: 3, blocked: 0 },
+        { index1: "mac", blob2: "oisd-big", total: 2, blocked: 2 },
+        { index1: "mac", blob2: "allowlist", total: 1, blocked: 0 },
       ];
     }
-    if (query.includes("toStartOfHour")) return [{ name: "7200", total: "9", blocked: 8 }];
-    if (query.includes("SELECT blob1 AS name, COUNT(*) AS total")) {
-      return [
-        { name: "a.example.com", total: 4, blocked: 0 },
-        { name: "b.example.com", total: 3, blocked: 3 },
-      ];
-    }
-    return [];
+    return [
+      { blob1: "a.example.com", total: 4, blocked: 1 },
+      { blob1: "b.example.com", total: 3, blocked: 3 },
+    ];
   });
-  const stats = await get("stats?hours=48&device=phone");
-  expect(stats.reasons).toEqual([
-    { name: "oisd-big", hits: 7 },
-    { name: "hagezi-pro", hits: 5 },
-    { name: "denylist", hits: 1 },
-  ]);
-  expect(stats.series).toEqual([{ hour: 2, total: 9, blocked: 8 }]);
-  expect(stats.roots).toEqual([{ name: "example.com", hits: 7 }]);
+  expect(await log.summary({ hours: 48, device: "phone" })).toEqual({
+    series: [{ hour: 2, total: 9, blocked: 8 }],
+    devices: [
+      { name: "phone", hits: 8 },
+      { name: "mac", hits: 3 },
+    ],
+    allowed: [{ name: "a.example.com", hits: 3 }],
+    blocked: [
+      { name: "b.example.com", hits: 3 },
+      { name: "a.example.com", hits: 1 },
+    ],
+    // A row with several reasons counts for each of them.
+    reasons: [
+      { name: "oisd-big", hits: 7 },
+      { name: "hagezi-pro", hits: 5 },
+    ],
+    roots: [{ name: "example.com", hits: 7 }],
+  });
+  expect(queries).toHaveLength(3);
   expect(queries.every(({ query, params }) => query.includes("'48' HOUR") && params.device === "phone")).toBe(true);
 });
 
-test.each([
-  ["", 24],
-  ["?hours=x", 24],
-  ["?hours=0", 1],
-  ["?hours=9999", 2160],
-  ["?hours=5' OR 1", 5],
-])("stats%s covers %i hours", async (search, hours) => {
-  const { get, queries } = await startWithRows(() => []);
-  await get(`stats${search}`);
-  expect(queries[0]?.query).toContain(`INTERVAL '${hours}' HOUR`);
+test.each([0, 2161, 1.5, "5' OR 1"])("no summary of %s hours", async (hours) => {
+  const { log, queries } = await startWithRows(() => []);
+  await expect(log.summary({ hours: hours as number })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  expect(queries).toEqual([]);
 });
 
 test("the log", async () => {
   const row = { minute: "60", index1: "phone", blob1: "ads.com", blob2: "hagezi-pro,oisd-big", double1: 1, hits: "3" };
-  const { get, queries } = await startWithRows(() => [row]);
-  expect(await get("logs?status=blocked&q=ADS%25&device=phone&offset=100")).toEqual([
-    { at: 60_000, device: "phone", domain: "ads.com", reasons: ["hagezi-pro", "oisd-big"], blocked: true, hits: 3 },
-  ]);
+  let rows = 1;
+  const { log, queries } = await startWithRows(() => Array.from({ length: rows }, () => row));
+  expect(await log.page({ blocked: true, search: "ADS%", device: "phone", offset: 100 })).toEqual({
+    rows: [
+      { at: 60_000, device: "phone", domain: "ads.com", reasons: ["hagezi-pro", "oisd-big"], blocked: true, hits: 3 },
+    ],
+    next: null,
+  });
   expect(queries[0]?.params).toEqual({ device: "phone", search: "%ads%" });
   expect(queries[0]?.query).toMatch(/double1 = 1[^]*OFFSET 100$/);
-  await get("logs?status=allowed&offset=99999");
-  expect(queries[1]?.query).toMatch(/double1 = 0[^]*OFFSET 10000$/);
-  await get("logs?status=&q=&device=&offset=-1");
+  await log.page({ blocked: false });
+  expect(queries[1]?.query).toMatch(/double1 = 0[^]*OFFSET 0$/);
+  await log.page({ search: "", device: "" });
   expect(queries[2]?.query).not.toMatch(/double1 = |index1 = |LIKE/);
-  expect(queries[2]?.query).toMatch(/OFFSET 0$/);
+  rows = 100;
+  expect((await log.page({})).next).toBe(100);
+  // Nothing behind the last offset that the contract allows.
+  expect((await log.page({ offset: 10_000 })).next).toBeNull();
 });

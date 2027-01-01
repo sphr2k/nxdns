@@ -1,88 +1,98 @@
-import { isAuthenticated, isFromDashboard } from "./access";
-import { sumOfBits } from "./blocklist";
+import { onError, ORPCError, implement } from "@orpc/server";
+import { RPCHandler } from "@orpc/server/fetch";
 import catalog from "./catalog.json";
+import { contract } from "./contract";
 import { decide } from "./decide";
-import { addDevice, listDevices, removeDevice } from "./devices";
+import { addDevice, isDeviceName, listDevices, removeDevice } from "./devices";
 import { toDomain } from "./domain";
 import type { WorkerEnv } from "./env";
-import { HttpError, json } from "./http";
-import { icon } from "./icon";
-import { prepareLists, readMeta, refreshLists } from "./lists";
+import { DownloadError, prepareLists, readMeta, refreshLists } from "./lists";
 import { findProbe } from "./probe";
-import { cleanSettings, readSettings, saveSettings } from "./settings";
-import { recentLogs, summary } from "./stats";
+import { readSettings, saveSettings, setRule } from "./settings";
+import { logPage, summary } from "./stats";
 
-export async function api(request: Request, env: WorkerEnv, url: URL): Promise<Response> {
-  if (!(await isAuthenticated(request, env))) return json({ error: "Not signed in" }, 401);
-  if (!isFromDashboard(request, url)) return json({ error: "Not from the dashboard" }, 403);
-  const param = (name: string) => url.searchParams.get(name) ?? "";
+const os = implement(contract).$context<{ env: WorkerEnv }>();
 
-  switch (`${request.method} ${url.pathname.slice("/api/".length)}`) {
-    case "GET settings":
-      return json(await readSettings(env));
-    case "PUT settings":
-      return json(await changeSettings(env, await readObject(request)));
-    case "GET devices":
-      return json(await listDevices(env));
-    case "POST devices": {
-      const { name } = await readObject(request);
-      await prepareLists(env, (await readSettings(env)).lists);
-      const key = await addDevice(env, name);
-      return key ? json({ key }) : json({ error: "The name is invalid or taken" }, 400);
-    }
-    case "DELETE devices":
-      await removeDevice(env, param("name"));
-      return json({ ok: true });
-    case "GET probe":
-      return json({ device: await findProbe(env, param("id")) });
-    case "GET lists": {
-      const meta = await readMeta(env);
-      return json(catalog.map((list) => ({ ...list, meta: meta[list.id] ?? null })));
-    }
-    case "POST lists/refresh":
-      return json(await refreshLists(env, (await readSettings(env)).lists));
-    case "GET test": {
-      const domain = toDomain(param("domain"));
-      if (!domain) return json({ error: "The domain is invalid" }, 400);
-      return json({ domain, ...(await decide(env, await readSettings(env), domain)) });
-    }
-    case "GET icon":
-      return icon(param("domain"));
-    case "GET stats":
-      return json(await summary(env, toInteger(param("hours"), 1, 2160, 24), param("device") || undefined));
-    case "GET logs": {
-      const status = param("status");
-      return json(
-        await recentLogs(env, {
-          blocked: status === "blocked" ? true : status === "allowed" ? false : undefined,
-          search: param("q"),
-          device: param("device"),
-          offset: toInteger(param("offset"), 0, 10_000, 0),
-        }),
-      );
-    }
-    default:
-      return json({ error: "Not found" }, 404);
+/** Makes sure that the blocklist of this selection exists. */
+async function prepare(env: WorkerEnv, lists: string[], failed: (options: { message: string }) => Error) {
+  try {
+    await prepareLists(env, lists);
+  } catch (error) {
+    throw error instanceof DownloadError ? failed({ message: error.message }) : error;
   }
 }
 
-async function readObject(request: Request): Promise<Record<string, unknown>> {
-  const body: unknown = await request.json().catch(() => null);
-  if (typeof body !== "object" || !body || Array.isArray(body)) throw new HttpError(400, "Not a JSON object");
-  return body as Record<string, unknown>;
-}
+const rule = (kind: "allow" | "deny") =>
+  os.rules[kind].handler(async ({ context: { env }, input, errors }) => {
+    const domain = toDomain(input.domain);
+    if (!domain) throw errors.INVALID_DOMAIN();
+    const settings = await setRule(env, domain, kind);
+    if (!settings) throw errors.RULES_FULL();
+    return settings;
+  });
 
-async function changeSettings(env: WorkerEnv, changes: Record<string, unknown>) {
-  const current = await readSettings(env);
-  const next = cleanSettings({ ...current, ...changes });
-  // Before the save, so that no query sees a selection without its blocklist.
-  if (sumOfBits(next.lists) !== sumOfBits(current.lists)) await prepareLists(env, next.lists);
-  await saveSettings(env, next);
-  return next;
-}
+const selection = (kind: "enable" | "disable") =>
+  os.lists[kind].handler(async ({ context: { env }, input, errors }) => {
+    if (!catalog.some(({ id }) => id === input.id)) throw errors.UNKNOWN_LIST();
+    const settings = await readSettings(env);
+    const isWanted = (id: string) => (id === input.id ? kind === "enable" : settings.lists.includes(id));
+    const lists = catalog.map(({ id }) => id).filter(isWanted);
+    // Before the save, so that no query sees a selection without its blocklist.
+    await prepare(env, lists, errors.DOWNLOAD_FAILED);
+    return saveSettings(env, { ...settings, lists });
+  });
 
-/** An integer within the limits. */
-function toInteger(value: string, min: number, max: number, fallback: number): number {
-  const number = Number.parseInt(value, 10);
-  return Number.isNaN(number) ? fallback : Math.min(max, Math.max(min, number));
-}
+const router = os.router({
+  settings: {
+    get: os.settings.get.handler(({ context }) => readSettings(context.env)),
+    update: os.settings.update.handler(async ({ context: { env }, input }) =>
+      saveSettings(env, { ...(await readSettings(env)), ...input }),
+    ),
+  },
+  rules: {
+    allow: rule("allow"),
+    deny: rule("deny"),
+    remove: os.rules.remove.handler(async ({ context: { env }, input, errors }) => {
+      const domain = toDomain(input.domain);
+      if (!domain) throw errors.INVALID_DOMAIN();
+      return setRule(env, domain, null);
+    }),
+    test: os.rules.test.handler(async ({ context: { env }, input, errors }) => {
+      const domain = toDomain(input.domain);
+      if (!domain) throw errors.INVALID_DOMAIN();
+      return { domain, ...(await decide(env, await readSettings(env), domain)) };
+    }),
+  },
+  lists: {
+    all: os.lists.all.handler(async ({ context }) => {
+      const meta = await readMeta(context.env);
+      return catalog.map((list) => ({ ...list, meta: meta[list.id] ?? null }));
+    }),
+    enable: selection("enable"),
+    disable: selection("disable"),
+    refresh: os.lists.refresh.handler(async ({ context: { env } }) =>
+      refreshLists(env, (await readSettings(env)).lists),
+    ),
+  },
+  devices: {
+    names: os.devices.names.handler(({ context }) => listDevices(context.env)),
+    add: os.devices.add.handler(async ({ context: { env }, input: { name }, errors }) => {
+      if (!isDeviceName(name)) throw errors.INVALID_NAME();
+      await prepare(env, (await readSettings(env)).lists, errors.DOWNLOAD_FAILED);
+      const key = await addDevice(env, name);
+      if (!key) throw errors.NAME_TAKEN();
+      return { key };
+    }),
+    remove: os.devices.remove.handler(({ context, input }) => removeDevice(context.env, input.name)),
+    probe: os.devices.probe.handler(async ({ context, input }) => ({ device: await findProbe(context.env, input.id) })),
+  },
+  log: {
+    summary: os.log.summary.handler(({ context, input }) => summary(context.env, input.hours, input.device)),
+    page: os.log.page.handler(({ context, input }) => logPage(context.env, input)),
+  },
+});
+
+/** The client learns only errors of the contract. Others become an "Internal server error". */
+export const rpcHandler = new RPCHandler(router, {
+  clientInterceptors: [onError((error) => void (error instanceof ORPCError || console.error(error)))],
+});

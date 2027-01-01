@@ -1,3 +1,4 @@
+import type { LogFilter, Summary } from "./contract";
 import type { WorkerEnv } from "./env";
 import { rootDomain } from "./root-domain";
 
@@ -34,47 +35,35 @@ async function select(env: WorkerEnv, query: string, params: Record<string, stri
   return (await env.ANALYTICS.query<Record<string, string | number>>({ query, params })).data;
 }
 
-export async function summary(env: WorkerEnv, hours: number, device?: string) {
+export async function summary(env: WorkerEnv, hours: number, device?: string): Promise<Summary> {
   const where = `WHERE timestamp >= NOW() - INTERVAL '${hours}' HOUR${device ? " AND index1 = $device" : ""}`;
-  const params: Record<string, string> = device ? { device } : {};
-  /** The most frequent values of a column among the blocked (1) or allowed (0) queries. */
-  const top = async (column: string, blocked: 0 | 1, limit = TOP) => {
-    const rows = await select(
-      env,
-      `SELECT ${column} AS name, COUNT(*) AS hits FROM ${TABLE} ${where} AND double1 = ${blocked}
-       GROUP BY name ORDER BY hits DESC LIMIT ${limit}`,
-      params,
-    );
-    return rows.map(({ name, hits }) => ({ name: String(name), hits: Number(hits) }));
-  };
-  const counts = async (group: string, order: string) =>
+  const count = async (group: string, order: string) =>
     (
       await select(
         env,
-        `SELECT ${group} AS name, COUNT(*) AS total, SUM(double1) AS blocked FROM ${TABLE} ${where}
-         GROUP BY name ORDER BY ${order} LIMIT 2500`,
-        params,
+        `SELECT ${group}, COUNT(*) AS total, SUM(double1) AS blocked FROM ${TABLE} ${where}
+         GROUP BY ${group.replace(/^.* AS /, "")} ORDER BY ${order} LIMIT 2500`,
+        device ? { device } : {},
       )
-    ).map((r) => ({ name: r.name, total: Number(r.total), blocked: Number(r.blocked) }));
+    ).map((row) => ({ ...row, total: Number(row.total), blocked: Number(row.blocked) }) as Counted);
 
-  const [series, devices, domains, allowed, blocked, reasons] = await Promise.all([
-    counts("toUnixTimestamp(toStartOfHour(timestamp))", "name"),
-    counts("index1", "total DESC"),
-    counts("blob1", "total DESC"),
-    top("blob1", 0),
-    top("blob1", 1),
-    top("blob2", 1, 2500),
+  const [series, domains, sources] = await Promise.all([
+    count("toUnixTimestamp(toStartOfHour(timestamp)) AS time", "time"),
+    count("blob1", "total DESC"),
+    count("index1, blob2", "total DESC"),
   ]);
   return {
-    series: series.map(({ name, ...rest }) => ({ hour: Number(name) / 3600, ...rest })),
-    devices: devices.map(({ name, total }) => ({ name: String(name), hits: total })),
-    allowed,
-    blocked,
+    series: series.map(({ time, total, blocked }) => ({ hour: Number(time) / 3600, total, blocked })),
+    devices: topSums(sources.map(({ index1, total }) => [String(index1), total])),
+    allowed: topSums(domains.map(({ blob1, total, blocked }) => [String(blob1), total - blocked])),
+    blocked: topSums(domains.map(({ blob1, blocked }) => [String(blob1), blocked])),
     // A query counts for every list that contains its domain.
-    reasons: topSums(reasons.flatMap(({ name, hits }) => splitReasons(name).map((reason) => [reason, hits]))),
-    roots: topSums(domains.map(({ name, total }) => [rootDomain(String(name)), total])),
+    reasons: topSums(sources.flatMap(({ blob2, blocked }) => splitReasons(blob2).map((reason) => [reason, blocked]))),
+    roots: topSums(domains.map(({ blob1, total }) => [rootDomain(String(blob1)), total])),
   };
 }
+
+type Counted = Record<string, string | number> & { total: number; blocked: number };
 
 /** Adds up the hits of equal names. */
 function topSums(pairs: [name: string, hits: number][]) {
@@ -82,17 +71,16 @@ function topSums(pairs: [name: string, hits: number][]) {
   for (const [name, hits] of pairs) sums.set(name, (sums.get(name) ?? 0) + hits);
   return [...sums]
     .map(([name, hits]) => ({ name, hits }))
+    .filter(({ hits }) => hits > 0)
     .sort((a, b) => b.hits - a.hits)
     .slice(0, TOP);
 }
 
-export const LOG_PAGE = 100;
+const LOG_PAGE = 100;
+const MAX_OFFSET = 10_000;
 
-/** The last queries. Devices ask for several record types at once, so equal ones within a minute are one row. */
-export async function recentLogs(
-  env: WorkerEnv,
-  options: { blocked?: boolean; search?: string; device?: string; offset: number },
-) {
+/** The last queries, 100 at a time. Devices ask for several record types at once, so equal ones within a minute are one row. */
+export async function logPage(env: WorkerEnv, options: LogFilter & { offset: number }) {
   const where = ["timestamp >= NOW() - INTERVAL '30' DAY"];
   const params: Record<string, string> = {};
   if (options.blocked !== undefined) where.push(`double1 = ${options.blocked ? 1 : 0}`);
@@ -105,7 +93,7 @@ export async function recentLogs(
     params.search = `%${options.search.toLowerCase().replace(/[%_\\]/g, "")}%`;
   }
   // Cloudflare rejects aliases of columns as soon as there is a second sort key.
-  const rows = await select(
+  const data = await select(
     env,
     `SELECT toUnixTimestamp(toStartOfMinute(timestamp)) AS minute, index1, blob1, blob2, double1, COUNT(*) AS hits
      FROM ${TABLE} WHERE ${where.join(" AND ")}
@@ -113,12 +101,14 @@ export async function recentLogs(
      LIMIT ${LOG_PAGE} OFFSET ${options.offset}`,
     params,
   );
-  return rows.map((r) => ({
+  const rows = data.map((r) => ({
     at: Number(r.minute) * 1000,
-    device: r.index1,
-    domain: r.blob1,
+    device: String(r.index1),
+    domain: String(r.blob1),
     reasons: splitReasons(r.blob2),
     blocked: Number(r.double1) === 1,
     hits: Number(r.hits),
   }));
+  const next = options.offset + LOG_PAGE;
+  return { rows, next: rows.length === LOG_PAGE && next <= MAX_OFFSET ? next : null };
 }

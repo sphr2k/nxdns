@@ -11,7 +11,7 @@ run = "bun install --frozen-lockfile"
 
 [tasks.types]
 depends = ["install"]
-run = ["bunx cf workers types", "bunx tsc"]
+run = ["bunx cf workers types", "bunx tsc", "bunx tsc -p src/ui"]
 
 [tasks.lint]
 depends = ["types"]

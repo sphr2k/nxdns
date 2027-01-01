@@ -1,34 +1,26 @@
 import { Cached } from "./cached";
 import catalog from "./catalog.json";
+import type { Settings } from "./contract";
 import { toDomain } from "./domain";
 import type { WorkerEnv } from "./env";
 
-export const UPSTREAMS = {
+export const UPSTREAMS: Record<Settings["upstream"], string> = {
   cloudflare: "https://cloudflare-dns.com/dns-query",
   google: "https://dns.google/dns-query",
   quad9: "https://dns.quad9.net/dns-query",
   adguard: "https://unfiltered.adguard-dns.com/dns-query",
 };
 
-export interface Settings {
-  /** Ids in catalog order. */
-  lists: string[];
-  allow: string[];
-  deny: string[];
-  blockMode: "null-ip" | "nxdomain";
-  upstream: keyof typeof UPSTREAMS;
-}
-
 const STORE_KEY = "settings";
 const MAX_DOMAINS = 5000;
 
 function cleanDomains(value: unknown): string[] {
   const domains = Array.isArray(value) ? value.map(toDomain).filter((domain) => domain !== null) : [];
-  // Cut before sorting: at the limit, a new domain drops out and not an old one.
-  return [...new Set(domains)].slice(0, MAX_DOMAINS).sort();
+  return [...new Set(domains)].sort();
 }
 
-export function cleanSettings(raw: Record<string, unknown>): Settings {
+/** Nothing else checks what KV holds. */
+function cleanSettings(raw: Record<string, unknown>): Settings {
   const { lists, allow, deny, blockMode, upstream } = raw;
   return {
     lists: catalog
@@ -52,7 +44,22 @@ const cached = new Cached(readSettings, 15_000);
 /** For queries. At most 15 seconds old. */
 export const currentSettings = (env: WorkerEnv): Promise<Settings> => cached.get(env);
 
-export async function saveSettings(env: WorkerEnv, settings: Settings): Promise<void> {
+export async function saveSettings(env: WorkerEnv, settings: Settings): Promise<Settings> {
   await env.STORE.put(STORE_KEY, JSON.stringify(settings));
   cached.set(settings);
+  return settings;
+}
+
+/** Puts a domain on one list and takes it off the other, or off both. Returns null if the list is full. */
+export async function setRule(env: WorkerEnv, domain: string, kind: null): Promise<Settings>;
+export async function setRule(env: WorkerEnv, domain: string, kind: "allow" | "deny" | null): Promise<Settings | null>;
+export async function setRule(env: WorkerEnv, domain: string, kind: "allow" | "deny" | null) {
+  const settings = await readSettings(env);
+  const without = (domains: string[]) => domains.filter((other) => other !== domain);
+  const next = { ...settings, allow: without(settings.allow), deny: without(settings.deny) };
+  if (kind) {
+    if (next[kind].length >= MAX_DOMAINS) return null;
+    next[kind] = [...next[kind], domain].sort();
+  }
+  return saveSettings(env, next);
 }
