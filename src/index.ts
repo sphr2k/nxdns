@@ -1,14 +1,13 @@
 import { isSignedIn } from "../worker-kit/access";
 import { isRpc } from "../worker-kit/rpc";
 import { handleRpc } from "./api";
+import { refreshLists } from "./blocklist";
 import { findDevice } from "./devices";
 import type { WorkerEnv } from "./env";
 import { json, text } from "./http";
 import { icon } from "./icon";
-import { refreshLists } from "./lists";
 import { createProfile } from "./profile";
 import { resolve } from "./resolve";
-import { readSettings } from "./settings";
 
 const DNS_PATH = "/dns-query/";
 
@@ -51,7 +50,6 @@ export default {
   },
 
   async scheduled(_controller, env) {
-    const { lists } = await readSettings(env);
-    console.log("Lists refreshed", await refreshLists(env, lists));
+    console.log("Lists refreshed", await refreshLists(env));
   },
 } satisfies ExportedHandler<WorkerEnv>;

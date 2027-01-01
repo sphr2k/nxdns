@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
-import { findSum } from "../src/blocklist";
+import { findSum, mergeLists, parseList } from "../src/blocklist-text";
 import catalog from "../src/catalog.json";
-import { mergeLists, parseList } from "../src/lists";
 
 test("every list has its own bit", () => {
   expect(catalog.map(({ bit }) => bit)).toEqual([1, 2, 4, 8, 16, 32, 64, 128, 256]);

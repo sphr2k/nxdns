@@ -1,22 +1,21 @@
 import { implement } from "@orpc/server";
 import { createRpcHandler, type RpcContext } from "../worker-kit/rpc";
-import catalog from "./catalog.json";
+import { DownloadError, prepareBlocklist, readLists, refreshLists, switchList } from "./blocklist";
 import { contract } from "./contract";
 import { decide } from "./decide";
 import { addDevice, isDeviceName, listDevices, removeDevice } from "./devices";
 import { toDomain } from "./domain";
 import type { WorkerEnv } from "./env";
-import { DownloadError, prepareLists, readMeta, refreshLists } from "./lists";
 import { findProbe } from "./probe";
 import { readSettings, saveSettings, setRule } from "./settings";
 import { logPage, summary } from "./stats";
 
 const os = implement(contract).$context<RpcContext<WorkerEnv>>();
 
-/** Makes sure that the blocklist of this selection exists. */
-async function prepare(env: WorkerEnv, lists: string[], failed: (options: { message: string }) => Error) {
+/** Runs `work`, and a list that cannot be downloaded becomes an error of the contract. */
+async function withDownload<T>(work: Promise<T>, failed: (options: { message: string }) => Error): Promise<T> {
   try {
-    await prepareLists(env, lists);
+    return await work;
   } catch (error) {
     throw error instanceof DownloadError ? failed({ message: error.message }) : error;
   }
@@ -31,15 +30,11 @@ const rule = (kind: "allow" | "deny") =>
     return settings;
   });
 
-const selection = (kind: "enable" | "disable") =>
-  os.lists[kind].handler(async ({ context: { env }, input, errors }) => {
-    if (!catalog.some(({ id }) => id === input.id)) throw errors.UNKNOWN_LIST();
-    const settings = await readSettings(env);
-    const isWanted = (id: string) => (id === input.id ? kind === "enable" : settings.lists.includes(id));
-    const lists = catalog.map(({ id }) => id).filter(isWanted);
-    // Before the save, so that no query sees a selection without its blocklist.
-    await prepare(env, lists, errors.DOWNLOAD_FAILED);
-    return saveSettings(env, { ...settings, lists });
+const selection = (enabled: boolean) =>
+  os.lists[enabled ? "enable" : "disable"].handler(async ({ context: { env }, input, errors }) => {
+    const settings = await withDownload(switchList(env, input.id, enabled), errors.DOWNLOAD_FAILED);
+    if (!settings) throw errors.UNKNOWN_LIST();
+    return settings;
   });
 
 const router = os.router({
@@ -64,21 +59,16 @@ const router = os.router({
     }),
   },
   lists: {
-    all: os.lists.all.handler(async ({ context }) => {
-      const meta = await readMeta(context.env);
-      return catalog.map((list) => ({ ...list, meta: meta[list.id] ?? null }));
-    }),
-    enable: selection("enable"),
-    disable: selection("disable"),
-    refresh: os.lists.refresh.handler(async ({ context: { env } }) =>
-      refreshLists(env, (await readSettings(env)).lists),
-    ),
+    all: os.lists.all.handler(({ context }) => readLists(context.env)),
+    enable: selection(true),
+    disable: selection(false),
+    refresh: os.lists.refresh.handler(({ context }) => refreshLists(context.env)),
   },
   devices: {
     names: os.devices.names.handler(({ context }) => listDevices(context.env)),
     add: os.devices.add.handler(async ({ context: { env }, input: { name }, errors }) => {
       if (!isDeviceName(name)) throw errors.INVALID_NAME();
-      await prepare(env, (await readSettings(env)).lists, errors.DOWNLOAD_FAILED);
+      await withDownload(prepareBlocklist(env), errors.DOWNLOAD_FAILED);
       const key = await addDevice(env, name);
       if (!key) throw errors.NAME_TAKEN();
       return { key };
