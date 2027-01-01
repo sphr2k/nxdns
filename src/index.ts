@@ -1,5 +1,4 @@
-import { isSignedIn } from "../worker-kit/access";
-import { isRpc } from "../worker-kit/rpc";
+import { isRpc, isSignedIn } from "../worker-kit/server";
 import { handleRpc } from "./api";
 import { refreshLists } from "./blocklist";
 import { findDevice } from "./devices";
