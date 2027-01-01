@@ -95,9 +95,7 @@ export function FormDialog({ title, fields, isPending, onSubmit }: FormDialogPro
 
 /** The decision on a domain, in words. */
 export const Decision = ({ blocked }: { blocked: boolean }) => (
-  <StatusLight size="S" variant={blocked ? "negative" : "neutral"}>
-    {blocked ? "Blocked" : "Allowed"}
-  </StatusLight>
+  <StatusLight variant={blocked ? "negative" : "neutral"}>{blocked ? "Blocked" : "Allowed"}</StatusLight>
 );
 
 /** Shares the line with others on a phone. */

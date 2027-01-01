@@ -2,3 +2,8 @@
 body {
   margin: 0;
 }
+
+/* Lets the sidebar move between the width of its entries and that of its icons. */
+:root {
+  interpolate-size: allow-keywords;
+}

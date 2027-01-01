@@ -61,14 +61,7 @@ function ListRow({ list, isEnabled, isOffer }: { list: List; isEnabled: boolean;
   return (
     <Row
       title={name}
-      status={
-        isOffer &&
-        isEnabled && (
-          <StatusLight size="S" variant="positive">
-            Added
-          </StatusLight>
-        )
-      }
+      status={isOffer && isEnabled && <StatusLight variant="positive">Added</StatusLight>}
       text={description}
       details={
         <>
