@@ -1,5 +1,5 @@
-import { onError, ORPCError, implement } from "@orpc/server";
-import { RPCHandler } from "@orpc/server/fetch";
+import { implement } from "@orpc/server";
+import { createRpcHandler, type RpcContext } from "../worker-kit/rpc";
 import catalog from "./catalog.json";
 import { contract } from "./contract";
 import { decide } from "./decide";
@@ -11,7 +11,7 @@ import { findProbe } from "./probe";
 import { readSettings, saveSettings, setRule } from "./settings";
 import { logPage, summary } from "./stats";
 
-const os = implement(contract).$context<{ env: WorkerEnv }>();
+const os = implement(contract).$context<RpcContext<WorkerEnv>>();
 
 /** Makes sure that the blocklist of this selection exists. */
 async function prepare(env: WorkerEnv, lists: string[], failed: (options: { message: string }) => Error) {
@@ -92,7 +92,4 @@ const router = os.router({
   },
 });
 
-/** The client learns only errors of the contract. Others become an "Internal server error". */
-export const rpcHandler = new RPCHandler(router, {
-  clientInterceptors: [onError((error) => void (error instanceof ORPCError || console.error(error)))],
-});
+export const handleRpc = createRpcHandler(router);

@@ -1,27 +1,15 @@
 import * as DnsPacket from "@portable/dns-packet";
-import { reset } from "cloudflare:test";
+import { createExecutionContext, reset } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { vi } from "vitest";
 import { createClient } from "../src/client";
 import { DNS_TYPE } from "../src/dns-message";
 import type { WorkerEnv } from "../src/env";
+import { createTestAccess } from "../worker-kit/testing";
 
 export const ORIGIN = "https://dns.example.com";
-export const ISSUER = "https://team.cloudflareaccess.com";
-export const AUDIENCE = "audience";
-
-const { publicKey, privateKey } = await generateKeyPair("RS256");
-const jwk = { ...(await exportJWK(publicKey)), kid: "1", alg: "RS256" };
-
-export const createToken = (claims: { aud?: string; iss?: string; exp?: string } = {}, key = privateKey) =>
-  new SignJWT()
-    .setProtectedHeader({ alg: "RS256", kid: "1" })
-    .setIssuer(claims.iss ?? ISSUER)
-    .setAudience(claims.aud ?? AUDIENCE)
-    .setExpirationTime(claims.exp ?? "1h")
-    .sign(key);
-const token = await createToken();
+export const access = await createTestAccess();
+const token = await access.createToken();
 
 export type Logged = { indexes?: unknown[]; blobs?: unknown[]; doubles?: number[] };
 
@@ -29,7 +17,7 @@ export type Logged = { indexes?: unknown[]; blobs?: unknown[]; doubles?: number[
 export async function startWorker(overrides: Partial<WorkerEnv> = {}) {
   await reset();
   const web: Record<string, (request: Request) => Response | Promise<Response>> = {
-    [`${ISSUER}/cdn-cgi/access/certs`]: () => Response.json({ keys: [jwk] }),
+    [access.certs.url]: () => Response.json(access.certs.body),
   };
   const requests: Request[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo, init?: RequestInit) => {
@@ -40,8 +28,7 @@ export async function startWorker(overrides: Partial<WorkerEnv> = {}) {
   const logged: Logged[] = [];
   const workerEnv = {
     ...env,
-    ACCESS_ISSUER: ISSUER,
-    ACCESS_AUD: AUDIENCE,
+    ...access.env,
     QUERIES: { writeDataPoint: (point: Logged) => void logged.push(point) },
     ...overrides,
   } as WorkerEnv;
@@ -49,7 +36,11 @@ export async function startWorker(overrides: Partial<WorkerEnv> = {}) {
   const load = async () => (vi.resetModules(), (await import("../src/index")).default);
   let worker = await load();
   const call = (path: string, init?: RequestInit) =>
-    worker.fetch(new Request(ORIGIN + path, init) as Parameters<typeof worker.fetch>[0], workerEnv);
+    worker.fetch(
+      new Request(ORIGIN + path, init) as Parameters<typeof worker.fetch>[0],
+      workerEnv,
+      createExecutionContext(),
+    );
 
   return {
     env: workerEnv,
