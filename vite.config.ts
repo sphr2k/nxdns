@@ -1,7 +1,4 @@
-import { cloudflare } from "@cloudflare/vite-plugin";
 import { defineConfig } from "vite-plus";
+import { workerApp } from "./worker-kit/vite";
 
-export default defineConfig({
-  plugins: [cloudflare()],
-  fmt: { printWidth: 120 },
-});
+export default defineConfig({ ...workerApp(), fmt: { printWidth: 120 } });

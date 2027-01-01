@@ -1,7 +1,7 @@
 import { generateKeyPair } from "jose";
 import { beforeEach, expect, test, vi } from "vitest";
 import { type AccessEnv, isSignedIn } from "./access";
-import { createTestAccess } from "./testing";
+import { createTestAccess } from "../testing";
 
 const access = await createTestAccess();
 beforeEach(() => {

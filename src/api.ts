@@ -1,5 +1,5 @@
 import { implement } from "@orpc/server";
-import { createRpcHandler, type RpcContext } from "../worker-kit/rpc";
+import { createRpcHandler, type RpcContext } from "../worker-kit/server";
 import {
   addOwnList,
   DownloadError,

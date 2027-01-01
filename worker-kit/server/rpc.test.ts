@@ -1,12 +1,11 @@
-import { createORPCClient } from "@orpc/client";
-import { RPCLink } from "@orpc/client/fetch";
 import { oc } from "@orpc/contract";
-import { implement, type RouterClient } from "@orpc/server";
+import { implement } from "@orpc/server";
 import { createExecutionContext } from "cloudflare:test";
 import { beforeEach, expect, test, vi } from "vitest";
+import { createRpcClient, SignedOutError } from "../client";
 import type { AccessEnv } from "./access";
 import { createRpcHandler, type RpcContext } from "./rpc";
-import { createTestAccess } from "./testing";
+import { createTestAccess } from "../testing";
 
 const ORIGIN = "https://app.example.com";
 const access = await createTestAccess();
@@ -29,8 +28,11 @@ const handle = createRpcHandler(router);
 const SIGNED_IN = { "cf-access-jwt-assertion": token, origin: ORIGIN };
 const send = (path: string, init: RequestInit) =>
   handle(new Request(ORIGIN + path, init), { ...access.env, NAME: "Ada" }, createExecutionContext());
-const client = (headers: Record<string, string>): RouterClient<typeof router> =>
-  createORPCClient(new RPCLink({ url: "/rpc", headers, fetch: (path, init) => send(path, init) }));
+const client = (headers: Record<string, string>) =>
+  createRpcClient<typeof contract>({
+    fetch: (path, init) =>
+      send(path, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), ...headers } }),
+  });
 
 test("a page of the same origin, after the login", async () => {
   expect(await client(SIGNED_IN).greet()).toBe("Hello Ada");
@@ -58,4 +60,14 @@ test("errors of the contract reach the client, others only the log", async () =>
     message: expect.not.stringContaining("detail"),
   });
   expect(log).toHaveBeenCalledOnce();
+});
+
+test("in the browser, a lost login is an error of its own", async () => {
+  const fetch = vi.fn(
+    async (_url: string, _init: RequestInit) => new Response("Access answers in a form of its own", { status: 401 }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  await expect(createRpcClient<typeof contract>().greet()).rejects.toBeInstanceOf(SignedOutError);
+  // Access would otherwise redirect to its login.
+  expect(new Headers(fetch.mock.calls[0]?.[1].headers).get("x-requested-with")).toBe("XMLHttpRequest");
 });

@@ -1,9 +1,10 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
+    "jsx": "react-jsx",
     "lib": ["es2026", "dom", "dom.iterable"],
     "types": ["vite/client"]
   },
-  "include": [".", "../../test/ui"],
+  "include": [".", "../../test/ui", "../../worker-kit/react"],
   "exclude": []
 }
