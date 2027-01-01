@@ -1,6 +1,14 @@
 import { implement } from "@orpc/server";
 import { createRpcHandler, type RpcContext } from "../worker-kit/rpc";
-import { DownloadError, prepareBlocklist, readLists, refreshLists, switchList } from "./blocklist";
+import {
+  addOwnList,
+  DownloadError,
+  prepareBlocklist,
+  readLists,
+  refreshLists,
+  removeOwnList,
+  switchList,
+} from "./blocklist";
 import { contract } from "./contract";
 import { decide } from "./decide";
 import { addDevice, isDeviceName, listDevices, removeDevice } from "./devices";
@@ -62,6 +70,14 @@ const router = os.router({
     all: os.lists.all.handler(({ context }) => readLists(context.env)),
     enable: selection(true),
     disable: selection(false),
+    add: os.lists.add.handler(async ({ context: { env }, input: { name, address }, errors }) => {
+      const settings = await withDownload(addOwnList(env, name, address), errors.DOWNLOAD_FAILED);
+      if (typeof settings === "string") throw errors[settings]();
+      return settings;
+    }),
+    remove: os.lists.remove.handler(({ context, input, errors }) =>
+      withDownload(removeOwnList(context.env, input.id), errors.DOWNLOAD_FAILED),
+    ),
     refresh: os.lists.refresh.handler(({ context }) => refreshLists(context.env)),
   },
   devices: {

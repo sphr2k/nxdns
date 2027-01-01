@@ -184,7 +184,8 @@ async function removeDevice(name: string) {
 }
 
 /** One list with what is known about it. */
-function listItem({ id, name, description, website, meta }: List, action: Node) {
+function listItem(list: List, action: Node) {
+  const { name, description, website, meta } = list;
   const state = meta
     ? `${number(meta.count)} entries • Updated ${ago(Date.parse(meta.updatedAt))}`
     : "Not downloaded yet";
@@ -193,26 +194,44 @@ function listItem({ id, name, description, website, meta }: List, action: Node) 
     text: description,
     details: [el("a", { href: website, target: "_blank", rel: "noreferrer" }, website.slice(8)), ` • ${state}`],
     actions: [action],
-    accent: settings.lists.includes(id) ? "primary" : undefined,
+    accent: isEnabled(list) ? "primary" : undefined,
   });
 }
 
 let catalog: List[] = [];
 const isNative = ({ id }: List) => id.startsWith("native-");
+const isEnabled = ({ id, own }: List) => own || settings.lists.includes(id);
 
 async function renderLists() {
   catalog = await api.lists.all();
-  const rows = (native: boolean) =>
-    catalog
-      .filter((list) => isNative(list) === native && settings.lists.includes(list.id))
-      .map((list) => {
-        const remove: HTMLButtonElement = iconButton("close", `Remove ${list.name}`, {
-          onclick: () => run(remove, () => toggleList(list.id)),
-        });
-        return listItem(list, remove);
+  listNames = Object.fromEntries(catalog.map(({ id, name }) => [id, name]));
+  const rows = (isShown: (list: List) => boolean) =>
+    catalog.filter(isShown).map((list) => {
+      const remove: HTMLButtonElement = iconButton("close", `Remove ${list.name}`, {
+        onclick: () => run(remove, () => (list.own ? removeOwnList(list.id) : toggleList(list.id))),
       });
-  fill($("list-list"), rows(false), "No blocklist. Only the denylist blocks.");
-  fill($("native-list"), rows(true), "Nothing added.");
+      return listItem(list, remove);
+    });
+  fill(
+    $("list-list"),
+    rows((list) => isEnabled(list) && !list.own && !isNative(list)),
+    "Nothing added.",
+  );
+  fill(
+    $("own-list"),
+    rows(({ own }) => own),
+    "Nothing added.",
+  );
+  fill(
+    $("native-list"),
+    rows((list) => isEnabled(list) && isNative(list)),
+    "Nothing added.",
+  );
+}
+
+async function removeOwnList(id: string) {
+  settings = await api.lists.remove({ id });
+  await renderLists();
 }
 
 async function toggleList(id: string) {
@@ -224,7 +243,7 @@ let pickNative = false;
 function renderPicker() {
   const search = field("picker-q").value.trim().toLowerCase();
   const rows = catalog
-    .filter((list) => isNative(list) === pickNative)
+    .filter((list) => !list.own && isNative(list) === pickNative)
     .filter(({ name, description }) => `${name} ${description}`.toLowerCase().includes(search))
     .map((list) => {
       const active = settings.lists.includes(list.id);
@@ -462,6 +481,11 @@ for (const kind of ["allow", "deny"] as const) {
   });
 }
 
+onSubmit($("own-form"), async () => {
+  settings = await api.lists.add({ name: field("own-name").value, address: field("own-address").value });
+  $<HTMLFormElement>("own-form").reset();
+  await renderLists();
+});
 $("add-list").onclick = () => openPicker(false);
 $("add-native").onclick = () => openPicker(true);
 $("picker-q").oninput = renderPicker;

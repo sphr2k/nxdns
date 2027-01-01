@@ -6,7 +6,6 @@
     "description": "Broad protection against ads, tracking, malware and scams.",
     "website": "https://github.com/hagezi/dns-blocklists",
     "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro-onlydomains.txt",
-    "format": "domains",
     "default": true
   },
   {
@@ -16,7 +15,6 @@
     "description": "Ads, tracking and malware, tuned to break as little as possible.",
     "website": "https://oisd.nl",
     "source": "https://big.oisd.nl/domainswild2",
-    "format": "domains",
     "default": true
   },
   {
@@ -26,7 +24,6 @@
     "description": "The small sibling of PRO: ads and tracking, very few side effects.",
     "website": "https://github.com/hagezi/dns-blocklists",
     "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/light-onlydomains.txt",
-    "format": "domains",
     "default": false
   },
   {
@@ -36,7 +33,6 @@
     "description": "Malware, phishing and scam sites.",
     "website": "https://github.com/hagezi/dns-blocklists",
     "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif.mini-onlydomains.txt",
-    "format": "domains",
     "default": true
   },
   {
@@ -46,7 +42,6 @@
     "description": "Ads and malware, merged from several hosts files.",
     "website": "https://github.com/StevenBlack/hosts",
     "source": "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
-    "format": "hosts",
     "default": false
   },
   {
@@ -56,7 +51,6 @@
     "description": "Tracking by LG TVs.",
     "website": "https://github.com/hagezi/dns-blocklists",
     "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.lgwebos-onlydomains.txt",
-    "format": "domains",
     "default": false
   },
   {
@@ -66,7 +60,6 @@
     "description": "Tracking by Samsung phones, TVs and appliances.",
     "website": "https://github.com/hagezi/dns-blocklists",
     "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.samsung-onlydomains.txt",
-    "format": "domains",
     "default": false
   },
   {
@@ -76,7 +69,6 @@
     "description": "Tracking by iPhones, iPads, Macs and Apple TVs.",
     "website": "https://github.com/hagezi/dns-blocklists",
     "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.apple-onlydomains.txt",
-    "format": "domains",
     "default": false
   },
   {
@@ -86,7 +78,6 @@
     "description": "Tracking by Xiaomi phones and smart home devices.",
     "website": "https://github.com/hagezi/dns-blocklists",
     "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.xiaomi-onlydomains.txt",
-    "format": "domains",
     "default": false
   }
 ]

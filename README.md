@@ -10,6 +10,8 @@ A private DNS over HTTPS resolver with blocklists, for the devices of one person
 
 **Blocklists.** `src/catalog.json` names the lists that can be enabled. A daily cron downloads the enabled ones. A list keeps its last good state if the download fails or suddenly has at most half of its domains. All enabled lists are merged into one sorted file in KV, and queries search its text directly. Each line holds a domain and the sum of the bits of the lists that contain it. The `bit` of a list is therefore fixed: never change it or give it to another list. A new list gets the next power of two.
 
+Own lists can be added by address in the dashboard. They take the bits that the catalog leaves free, up to 2<sup>30</sup>. A list may have 10 MB, and everything merged 20 MB.
+
 **CNAME cloaking.** Some sites hide a tracker behind a name of their own. If a name matches nothing, the CNAME targets in the answer are checked too, and a blocked one blocks the query.
 
 **Connection test.** The dashboard looks up a random name below `nxdns.test`, which only this resolver sees, and then asks which device that lookup came from.

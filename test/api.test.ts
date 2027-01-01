@@ -95,18 +95,6 @@ test("devices, and the lists that the first one needs", async () => {
   expect(await worker.api.devices.all()).toEqual([]);
 });
 
-test("a stored hash becomes the key that the device sends", async () => {
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("Abc123"))).toHex();
-  await worker.env.STORE.put("devices", JSON.stringify({ mac: "Xyz789", phone: hash }));
-  expect((await worker.call("/apple.mobileconfig?key=wrong")).status).toBe(403);
-  expect((await worker.call("/apple.mobileconfig?key=Abc123")).status).toBe(200);
-  const devices = [
-    { name: "mac", key: "Xyz789" },
-    { name: "phone", key: "Abc123" },
-  ];
-  await vi.waitFor(async () => expect(await worker.api.devices.all()).toEqual(devices));
-});
-
 test("the test of a domain", async () => {
   serveLists(worker);
   await addDevice(worker);
@@ -147,6 +135,66 @@ test("a new selection has its blocklist before it is saved", async () => {
   expect(await worker.api.settings.get()).toMatchObject({ lists: [] });
   expect(await worker.api.rules.test({ domain: "ads.com" })).toMatchObject({ blocked: false });
   await expect(worker.api.lists.enable({ id: "gone" })).rejects.toMatchObject({ code: "UNKNOWN_LIST" });
+});
+
+test("an own list blocks like one of the catalog", async () => {
+  serveLists(worker);
+  await addDevice(worker);
+  const address = "https://lists.example.com/mine.txt";
+  worker.web[address] = () => new Response("||mine.com^\n0.0.0.0 ads.com");
+  const test = (domain: string) => worker.api.rules.test({ domain });
+  const own = async () => (await worker.api.lists.all()).filter((list) => list.own);
+
+  expect(await worker.api.lists.add({ name: "My list", address })).toEqual(DEFAULTS);
+  expect(await own()).toMatchObject([{ id: "own-my-list", name: "My list", website: address, meta: { count: 2 } }]);
+  expect(await test("x.mine.com")).toMatchObject({ blocked: true, reasons: ["own-my-list"], rule: "mine.com" });
+  expect((await test("ads.com")).reasons).toEqual(["hagezi-pro", "oisd-big", "own-my-list"]);
+  // Other changes keep it.
+  await worker.api.rules.deny({ domain: "a.com" });
+  await worker.api.lists.disable({ id: "oisd-big" });
+  expect((await test("ads.com")).reasons).toEqual(["hagezi-pro", "own-my-list"]);
+  await worker.api.lists.enable({ id: "oisd-big" });
+
+  worker.web[address] = () => new Response("mine.com\nnew.com");
+  expect((await worker.api.lists.refresh()).updated).toEqual(["own-my-list"]);
+  expect((await test("new.com")).reasons).toEqual(["own-my-list"]);
+
+  await worker.api.lists.remove({ id: "own-my-list" });
+  expect(await own()).toEqual([]);
+  expect(await test("mine.com")).toMatchObject({ blocked: false });
+  expect(await worker.env.STORE.get("list:own-my-list")).toBeNull();
+
+  // The next one gets the same bit, and nothing of the first one is left.
+  worker.web["https://lists.example.com/other.txt"] = () => new Response("other.com");
+  await worker.api.lists.add({ name: "Other", address: "https://lists.example.com/other.txt" });
+  await worker.restart();
+  expect((await test("other.com")).reasons).toEqual(["own-other"]);
+  expect(await test("mine.com")).toMatchObject({ blocked: false });
+});
+
+test("an own list that does not work is not added", async () => {
+  serveLists(worker);
+  const address = "https://lists.example.com/mine.txt";
+  const add = (input: { name?: string; address?: string }) => worker.api.lists.add({ name: "Mine", address, ...input });
+  await expect(add({ name: " - " })).rejects.toMatchObject({ code: "INVALID_NAME" });
+  await expect(add({ address: "http://lists.example.com" })).rejects.toMatchObject({ code: "INVALID_ADDRESS" });
+  await expect(add({ address: "lists" })).rejects.toMatchObject({ code: "INVALID_ADDRESS" });
+  await expect(add({})).rejects.toMatchObject({
+    code: "DOWNLOAD_FAILED",
+    message: "Mine could not be downloaded: HTTP 404",
+  });
+  worker.web[address] = () => new Response("a.com\n".repeat(1_700_000));
+  await expect(add({})).rejects.toMatchObject({
+    message: "Mine could not be downloaded: The list is larger than 10 MB",
+  });
+  expect((await worker.api.lists.all()).some((list) => list.own)).toBe(false);
+
+  worker.web[address] = () => new Response("a.com");
+  await add({});
+  await expect(add({ name: "mine!" })).rejects.toMatchObject({ code: "NAME_TAKEN" });
+  const own = Array.from({ length: 22 }, (_, i) => ({ id: `own-${i}`, bit: 512 * 2 ** i, name: "x", source: address }));
+  await worker.env.STORE.put("settings", JSON.stringify({ own }));
+  await expect(add({})).rejects.toMatchObject({ code: "TOO_MANY_LISTS" });
 });
 
 test("refresh", async () => {

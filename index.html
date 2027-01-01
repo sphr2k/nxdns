@@ -97,6 +97,29 @@
           </div>
           <div class="card">
             <header>
+              <h2>Your own lists</h2>
+              <p>Any list on the web with one domain per line, in the hosts or adblock format too.</p>
+            </header>
+            <section>
+              <form class="bar" id="own-form">
+                <input class="input" id="own-name" aria-label="Name" placeholder="Name" maxlength="64" required />
+                <input
+                  class="input grow"
+                  id="own-address"
+                  type="url"
+                  aria-label="Address of the list"
+                  placeholder="https://example.com/list.txt"
+                  pattern="https://.*"
+                  title="An address that starts with https://"
+                  required
+                />
+                <button class="btn">Add list</button>
+              </form>
+            </section>
+            <section><ol class="item-group" id="own-list"></ol></section>
+          </div>
+          <div class="card">
+            <header>
               <h2>Native tracking</h2>
               <p>Blocks what the makers of devices collect at the level of the operating system.</p>
             </header>

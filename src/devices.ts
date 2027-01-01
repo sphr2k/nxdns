@@ -1,4 +1,3 @@
-import { waitUntil } from "cloudflare:workers";
 import { Cached } from "./cached";
 import type { Device } from "./contract";
 import type { WorkerEnv } from "./env";
@@ -26,20 +25,7 @@ export const clearDeviceCache = () => devices.clear();
 
 /** Name of the device with this key. */
 export async function findDevice(env: WorkerEnv, key: string): Promise<string | undefined> {
-  const entries = Object.entries(await devices.get(env));
-  const name = entries.find(([, known]) => known === key)?.[0];
-  return name ?? learnKey(env, key, entries);
-}
-
-/** Only for this release: replaces the hash that earlier ones have stored with the key that the device sends. */
-async function learnKey(env: WorkerEnv, key: string, entries: [string, string][]): Promise<string | undefined> {
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key))).toHex();
-  const name = entries.find(([, known]) => known === hash)?.[0];
-  if (name) {
-    const learn = async () => save(env, { ...(await read(env)), [name]: key });
-    waitUntil(learn().catch((error: unknown) => console.error("Key", error)));
-  }
-  return name;
+  return Object.entries(await devices.get(env)).find(([, known]) => known === key)?.[0];
 }
 
 export async function listDevices(env: WorkerEnv): Promise<Device[]> {
