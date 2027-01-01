@@ -92,9 +92,9 @@ const router = os.router({
     remove: os.devices.remove.handler(({ context, input }) => removeDevice(context.env, input.name)),
     probe: os.devices.probe.handler(async ({ context, input }) => ({ device: await findProbe(context.env, input.id) })),
   },
-  log: {
-    summary: os.log.summary.handler(({ context, input }) => summary(context.env, input.hours, input.device)),
-    page: os.log.page.handler(({ context, input }) => logPage(context.env, input)),
+  history: {
+    summary: os.history.summary.handler(({ context, input }) => summary(context.env, input.hours, input.device)),
+    page: os.history.page.handler(({ context, input }) => logPage(context.env, input)),
   },
 });
 

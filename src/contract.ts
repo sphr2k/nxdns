@@ -145,7 +145,8 @@ export const contract = {
     /** The device that has looked up `<id>.nxdns.test` in the last minute. */
     probe: oc.input(z.object({ id: z.uuid() })).output(z.object({ device: z.string().nullable() })),
   },
-  log: {
+  /** What devices have asked. Not called "log", because filter lists of ad blockers contain `/rpc/log/`. */
+  history: {
     summary: oc
       .input(z.object({ hours: z.number().int().min(1).max(2160), device: z.string().optional() }))
       .output(summary),
