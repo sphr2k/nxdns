@@ -16,16 +16,27 @@ startApp({
   icon: "/icon.svg",
   sections: [
     { path: "/devices", label: "Devices", icon: DeviceAll, page: DevicesPage },
-    { path: "/logs", label: "Logs", icon: ListBulleted, page: LogsPage },
+    { path: "/logs", label: "Logs", icon: ListBulleted, page: LogsPage, isWide: true },
   ],
   settings: SettingsPage,
   signIn: access(),
 });
 ```
 
-The application says what it has. The shell makes the title bar, the sidebar, which becomes a menu on a phone, the user menu, the routes and the page titles from it.
+The application says what it has. The shell makes the title bar, the sidebar, which collapses to icons and becomes a menu on a phone, the user menu, the routes and the page titles from it.
+
+Title and content share one narrow column in the middle. `isWide` gives tables and charts more room.
+
+Pages are made of a few parts that look the same everywhere:
+
+- `PageAction`: what the page offers as a whole, next to its title
+- `Page` and `Block`: the parts of a page, each with a title and an action of its own
+- `Rows` and `Row`: a list with lines between the entries
+- `Bar`: controls in one line
 
 Pages load their data with `useSuspenseQuery`. While they wait, the shell shows that they load, and after an error it offers another try. A mutation that fails shows a toast. If the login has run out, a dialog leads back to it.
+
+Names in a contract become addresses such as `/rpc/devices/all`. Ad blockers refuse some of them: EasyPrivacy has a rule for `/rpc/log/`. A group of operations should not be called `log`, `track` or `analytics`.
 
 Three things have to exist in the application:
 

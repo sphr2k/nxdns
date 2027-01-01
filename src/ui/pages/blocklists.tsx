@@ -1,15 +1,18 @@
+import { ActionButton } from "@react-spectrum/s2/ActionButton";
 import { Button } from "@react-spectrum/s2/Button";
-import { Dialog, DialogTrigger } from "@react-spectrum/s2/Dialog";
-import { Content, Heading } from "@react-spectrum/s2/InlineAlert";
+import { Content, Dialog, DialogContainer, DialogTrigger, Heading } from "@react-spectrum/s2/Dialog";
 import { Link } from "@react-spectrum/s2/Link";
 import { SearchField } from "@react-spectrum/s2/SearchField";
+import { StatusLight } from "@react-spectrum/s2/StatusLight";
 import { ToastQueue } from "@react-spectrum/s2/Toast";
+import Delete from "@react-spectrum/s2/icons/Delete";
 import { style } from "@react-spectrum/s2/style" with { type: "macro" };
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { List } from "../../contract";
+import { Block, Page, PageAction, Row, Rows } from "../../../worker-kit/react";
 import { api, keepLists } from "../api";
-import { Block, LineForm, Page, Row, Rows } from "../components";
+import { FormDialog } from "../components";
 import { ago, number } from "../format";
 
 const isNative = ({ id }: List) => id.startsWith("native-");
@@ -26,65 +29,73 @@ export function BlocklistsPage() {
   const rows = (shown: List[]) => shown.map((list) => <ListRow key={list.id} list={list} isEnabled />);
   return (
     <Page>
-      <Block title="Ads and trackers" text="Lists update automatically every day." action={<RefreshButton />}>
-        <Rows empty="No lists yet.">{rows(catalog.filter((list) => !isNative(list)))}</Rows>
-        <ListPicker button="Add a blocklist" filter={(list) => !isNative(list)} />
-      </Block>
+      <PageAction>
+        <RefreshButton />
+      </PageAction>
       <Block
-        title="Your own lists"
-        text="Any list on the web with one domain per line, in the hosts or adblock format too."
+        title="Ads and trackers"
+        action={<ListPicker title="Ads and trackers" filter={(list) => !isNative(list)} />}
       >
-        <OwnListForm />
-        <Rows empty="No lists yet.">{rows(lists.filter(({ own }) => own))}</Rows>
+        <Rows empty="No lists yet.">{rows(catalog.filter((list) => !isNative(list)))}</Rows>
       </Block>
       <Block
         title="Native tracking"
-        text="Blocks what the makers of devices collect at the level of the operating system."
+        text="What the makers of devices collect in the operating system."
+        action={<ListPicker title="Native tracking" filter={isNative} />}
       >
         <Rows empty="No lists yet.">{rows(catalog.filter(isNative))}</Rows>
-        <ListPicker button="Add native tracking" filter={isNative} />
+      </Block>
+      <Block title="Your own lists" action={<OwnListButton />}>
+        <Rows empty="No lists yet.">{rows(lists.filter(({ own }) => own))}</Rows>
       </Block>
     </Page>
   );
 }
 
-/** One list with what is known about it. */
-function ListRow({ list, isEnabled }: { list: List; isEnabled: boolean }) {
+/** One list with what is known about it. An offer also says whether it is already in use. */
+function ListRow({ list, isEnabled, isOffer }: { list: List; isEnabled: boolean; isOffer?: boolean }) {
   const { id, own, name, description, website, meta } = list;
   const operation = own ? api.lists.remove : isEnabled ? api.lists.disable : api.lists.enable;
   const change = useMutation(operation.mutationOptions(keepLists));
-  const label = isEnabled ? "Remove" : "Add";
+  const press = { isPending: change.isPending, onPress: () => change.mutate({ id }) };
   return (
     <Row
       title={name}
+      status={
+        isOffer &&
+        isEnabled && (
+          <StatusLight size="S" variant="positive">
+            Added
+          </StatusLight>
+        )
+      }
       text={description}
       details={
         <>
           <Link href={website} target="_blank" rel="noreferrer" variant="secondary">
             {website.slice("https://".length)}
           </Link>
-          {" • "}
-          {meta ? `${number(meta.count)} entries • Updated ${ago(Date.parse(meta.updatedAt))}` : "Not downloaded yet"}
+          {" · "}
+          {meta ? `${number(meta.count)} entries · Updated ${ago(Date.parse(meta.updatedAt))}` : "Not downloaded yet"}
         </>
       }
-      accent={isEnabled ? "active" : undefined}
       actions={
-        <Button
-          size="S"
-          variant={isEnabled ? "secondary" : "accent"}
-          aria-label={`${label} ${name}`}
-          isPending={change.isPending}
-          onPress={() => change.mutate({ id })}
-        >
-          {label}
-        </Button>
+        isEnabled ? (
+          <ActionButton isQuiet aria-label={`Remove ${name}`} {...press}>
+            <Delete />
+          </ActionButton>
+        ) : (
+          <Button size="S" variant="secondary" aria-label={`Add ${name}`} {...press}>
+            Add
+          </Button>
+        )
       }
     />
   );
 }
 
 /** The part of the catalog that `filter` lets through, in a dialog. */
-function ListPicker({ button, filter }: { button: string; filter: (list: List) => boolean }) {
+function ListPicker({ title, filter }: { title: string; filter: (list: List) => boolean }) {
   const { lists, isEnabled } = useLists();
   const [search, setSearch] = useState("");
   const shown = lists.filter(
@@ -95,11 +106,11 @@ function ListPicker({ button, filter }: { button: string; filter: (list: List) =
   );
   return (
     <DialogTrigger onOpenChange={() => setSearch("")}>
-      <Button variant="secondary" styles={style({ alignSelf: "start" })}>
-        {button}
+      <Button size="S" variant="secondary" aria-label={`Browse ${title}`}>
+        Browse
       </Button>
       <Dialog size="L" isDismissible>
-        <Heading slot="title">{button}</Heading>
+        <Heading slot="title">{title}</Heading>
         <Content>
           <div className={style({ display: "flex", flexDirection: "column", gap: 16 })}>
             <SearchField
@@ -111,7 +122,7 @@ function ListPicker({ button, filter }: { button: string; filter: (list: List) =
             />
             <Rows empty="Nothing found.">
               {shown.map((list) => (
-                <ListRow key={list.id} list={list} isEnabled={isEnabled(list)} />
+                <ListRow key={list.id} list={list} isEnabled={isEnabled(list)} isOffer />
               ))}
             </Rows>
           </div>
@@ -121,18 +132,36 @@ function ListPicker({ button, filter }: { button: string; filter: (list: List) =
   );
 }
 
-function OwnListForm() {
+function OwnListButton() {
+  const [isOpen, setOpen] = useState(false);
   const add = useMutation(api.lists.add.mutationOptions(keepLists));
   return (
-    <LineForm
-      fields={[
-        { name: "name", label: "Name", placeholder: "Name", maxLength: 64 },
-        { name: "address", label: "Address of the list", placeholder: "https://example.com/list.txt", type: "url" },
-      ]}
-      button="Add list"
-      isPending={add.isPending}
-      onSubmit={({ name = "", address = "" }, clear) => add.mutate({ name, address }, { onSuccess: clear })}
-    />
+    <>
+      <Button size="S" variant="secondary" onPress={() => setOpen(true)}>
+        Add list
+      </Button>
+      <DialogContainer onDismiss={() => setOpen(false)}>
+        {isOpen && (
+          <FormDialog
+            title="Add your own list"
+            fields={[
+              { name: "name", label: "Name", maxLength: 64 },
+              {
+                name: "address",
+                label: "Address",
+                type: "url",
+                placeholder: "https://example.com/list.txt",
+                description: "One domain per line, or the hosts or adblock format.",
+              },
+            ]}
+            isPending={add.isPending}
+            onSubmit={({ name = "", address = "" }) =>
+              add.mutate({ name, address }, { onSuccess: () => setOpen(false) })
+            }
+          />
+        )}
+      </DialogContainer>
+    </>
   );
 }
 
@@ -149,7 +178,7 @@ function RefreshButton() {
     }),
   );
   return (
-    <Button size="S" variant="secondary" isPending={refresh.isPending} onPress={() => refresh.mutate(undefined)}>
+    <Button variant="secondary" isPending={refresh.isPending} onPress={() => refresh.mutate(undefined)}>
       Update now
     </Button>
   );

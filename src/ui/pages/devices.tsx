@@ -1,22 +1,26 @@
+import { ActionMenu, MenuItem } from "@react-spectrum/s2/ActionMenu";
 import { AlertDialog } from "@react-spectrum/s2/AlertDialog";
-import { Badge } from "@react-spectrum/s2/Badge";
 import { Button } from "@react-spectrum/s2/Button";
 import { ButtonGroup } from "@react-spectrum/s2/ButtonGroup";
-import { Dialog, DialogContainer, DialogTrigger } from "@react-spectrum/s2/Dialog";
+import { Dialog, DialogContainer } from "@react-spectrum/s2/Dialog";
 import { Content, Heading, InlineAlert } from "@react-spectrum/s2/InlineAlert";
 import { LinkButton } from "@react-spectrum/s2/LinkButton";
+import { StatusLight } from "@react-spectrum/s2/StatusLight";
 import { TextField } from "@react-spectrum/s2/TextField";
 import { ToastQueue } from "@react-spectrum/s2/Toast";
 import { style } from "@react-spectrum/s2/style" with { type: "macro" };
 import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Device } from "../../contract";
+import { Block, Page, PageAction, Row, Rows } from "../../../worker-kit/react";
 import { api, useReasonNames } from "../api";
-import { Block, LineForm, Page, Row, Rows } from "../components";
+import { Decision, DomainForm, FormDialog } from "../components";
 
 export function DevicesPage() {
   const { data: devices } = useSuspenseQuery(api.devices.all.queryOptions());
-  const [shown, setShown] = useState<Device | null>(null);
+  // Checks again when somebody comes back to the page, as the profile can be there or gone by then.
+  const connection = useQuery({ queryKey: ["connection"], queryFn: findConnection });
+  const [shown, setShown] = useState<Device | "new" | null>(null);
   const add = useMutation(
     api.devices.add.mutationOptions({
       onSuccess: (device, _input, _result, { client }) => {
@@ -27,33 +31,53 @@ export function DevicesPage() {
   );
   return (
     <Page>
-      <Connection />
-      <Block text="Every device has an address of its own. Nobody else can use the resolver.">
-        <LineForm
-          fields={[{ name: "name", label: "Device name", placeholder: "iphone", maxLength: 32 }]}
-          button="Add device"
-          isPending={add.isPending}
-          onSubmit={({ name = "" }, clear) => add.mutate({ name }, { onSuccess: clear })}
-        />
-        <Rows empty="No devices yet.">
-          {devices.map((device) => (
-            <Row
-              key={device.name}
-              title={device.name}
-              actions={
-                <>
-                  <Button size="S" variant="secondary" onPress={() => setShown(device)}>
-                    Set up
-                  </Button>
-                  <RemoveButton name={device.name} />
-                </>
-              }
-            />
-          ))}
-        </Rows>
-      </Block>
+      <PageAction>
+        <Button variant="accent" onPress={() => setShown("new")}>
+          Add device
+        </Button>
+      </PageAction>
+      {(connection.error || connection.data === null) && <NotConnected error={connection.error} />}
+      <Rows empty="No devices yet.">
+        {devices.map((device) => (
+          <Row
+            key={device.name}
+            title={device.name}
+            status={
+              device.name === connection.data && (
+                <StatusLight size="S" variant="positive">
+                  Using nxdns here
+                </StatusLight>
+              )
+            }
+            actions={
+              <>
+                <Button
+                  size="S"
+                  variant="secondary"
+                  aria-label={`Set up ${device.name}`}
+                  onPress={() => setShown(device)}
+                >
+                  Set up
+                </Button>
+                <DeviceMenu name={device.name} />
+              </>
+            }
+          />
+        ))}
+      </Rows>
       <DomainTest />
-      <DialogContainer onDismiss={() => setShown(null)}>{shown && <Setup device={shown} />}</DialogContainer>
+      <DialogContainer onDismiss={() => setShown(null)}>
+        {shown === "new" ? (
+          <FormDialog
+            title="Add a device"
+            fields={[{ name: "name", label: "Device name", placeholder: "iphone", maxLength: 32 }]}
+            isPending={add.isPending}
+            onSubmit={({ name = "" }) => add.mutate({ name })}
+          />
+        ) : (
+          shown && <Setup device={shown} />
+        )}
+      </DialogContainer>
     </Page>
   );
 }
@@ -71,27 +95,14 @@ async function findConnection(): Promise<string | null> {
   return null;
 }
 
-/** Checks again when somebody comes back to the page, as the profile can be there or gone by then. */
-function Connection() {
-  const { data, error } = useQuery({ queryKey: ["connection"], queryFn: findConnection });
-  const [variant, title, text] = error
-    ? (["neutral", "The connection could not be checked", error.message] as const)
-    : data === undefined
-      ? (["neutral", "Checking the connection…", "This takes a few seconds."] as const)
-      : data
-        ? (["positive", "This device is using nxdns", `It is connected as “${data}”.`] as const)
-        : ([
-            "negative",
-            "This device is not using nxdns",
-            "Install a profile, or turn off secure DNS in the browser if it uses a provider of its own.",
-          ] as const);
-  return (
-    <InlineAlert variant={variant} styles={style({ width: "full", maxWidth: "none" })}>
-      <Heading>{title}</Heading>
-      <Content>{text}</Content>
-    </InlineAlert>
-  );
-}
+const NotConnected = ({ error }: { error: Error | null }) => (
+  <InlineAlert variant={error ? "neutral" : "notice"} styles={style({ width: "full", maxWidth: "none" })}>
+    <Heading>{error ? "The connection could not be checked" : "This device is not using nxdns"}</Heading>
+    <Content>
+      {error?.message ?? "Install a profile, or turn off secure DNS in the browser if it uses a provider of its own."}
+    </Content>
+  </InlineAlert>
+);
 
 /** The address and the profile of a device. */
 function Setup({ device: { name, key } }: { device: Device }) {
@@ -108,18 +119,18 @@ function Setup({ device: { name, key } }: { device: Device }) {
           <Heading slot="title">Set up {name}</Heading>
           <Content>
             <div className={style({ display: "flex", flexDirection: "column", gap: 16 })}>
-              <span>This address is the key of the device. A new one works within a minute.</span>
+              <span>
+                On an iPhone, iPad or Mac, install the profile on the device itself. Then confirm it under Settings →
+                General → VPN &amp; Device Management.
+              </span>
+              <span>In a browser or Windows 11, enter the address as a custom provider for DNS over HTTPS.</span>
               <div className={style({ display: "flex", alignItems: "end", gap: 8 })}>
                 <TextField label="Address" value={address} isReadOnly styles={style({ flexGrow: 1 })} />
                 <Button variant="secondary" onPress={() => copy(address)}>
                   Copy
                 </Button>
               </div>
-              <span>
-                iPhone, iPad and Mac: open the profile on the device itself, then install it under Settings → General →
-                VPN &amp; Device Management. Browsers and Windows 11: enter the address as a custom provider for DNS
-                over HTTPS.
-              </span>
+              <span>The address is the key of the device. A new one works within a minute.</span>
             </div>
           </Content>
           <ButtonGroup>
@@ -139,7 +150,8 @@ function Setup({ device: { name, key } }: { device: Device }) {
   );
 }
 
-function RemoveButton({ name }: { name: string }) {
+function DeviceMenu({ name }: { name: string }) {
+  const [isAsking, setAsking] = useState(false);
   const remove = useMutation(
     api.devices.remove.mutationOptions({
       onSuccess: (_data, _input, _result, { client }) =>
@@ -147,20 +159,24 @@ function RemoveButton({ name }: { name: string }) {
     }),
   );
   return (
-    <DialogTrigger>
-      <Button size="S" variant="secondary" aria-label={`Remove ${name}`} isPending={remove.isPending}>
-        Remove
-      </Button>
-      <AlertDialog
-        variant="destructive"
-        title={`Remove ${name}?`}
-        primaryActionLabel="Remove"
-        cancelLabel="Cancel"
-        onPrimaryAction={() => remove.mutate({ name })}
-      >
-        It then resolves no names until you remove its profile.
-      </AlertDialog>
-    </DialogTrigger>
+    <>
+      <ActionMenu isQuiet aria-label={`Actions for ${name}`} isDisabled={remove.isPending}>
+        <MenuItem onAction={() => setAsking(true)}>Remove</MenuItem>
+      </ActionMenu>
+      <DialogContainer onDismiss={() => setAsking(false)}>
+        {isAsking && (
+          <AlertDialog
+            variant="destructive"
+            title={`Remove ${name}?`}
+            primaryActionLabel="Remove"
+            cancelLabel="Cancel"
+            onPrimaryAction={() => remove.mutate({ name })}
+          >
+            It then resolves no names until you remove its profile.
+          </AlertDialog>
+        )}
+      </DialogContainer>
+    </>
   );
 }
 
@@ -169,13 +185,13 @@ function DomainTest() {
   const names = useReasonNames();
   const verdict = test.data;
   return (
-    <Block title="Test a domain" text="Shows what the lists say about a name.">
-      <LineForm
-        fields={[{ name: "domain", label: "Domain", placeholder: "stats.g.doubleclick.net" }]}
+    <Block title="Test a domain">
+      <DomainForm
+        placeholder="stats.g.doubleclick.net"
         button="Check"
         variant="secondary"
         isPending={test.isPending}
-        onSubmit={({ domain = "" }) => test.mutate({ domain })}
+        onSubmit={(domain) => test.mutate({ domain })}
       />
       <div role="status">
         {verdict && (
@@ -184,13 +200,8 @@ function DomainTest() {
               <Row
                 key={verdict.domain}
                 title={verdict.domain}
-                text={verdict.rule ? `${names(verdict.reasons)}, rule ${verdict.rule}` : "on no list"}
-                accent={verdict.blocked ? "blocked" : undefined}
-                actions={
-                  <Badge variant={verdict.blocked ? "negative" : "positive"}>
-                    {verdict.blocked ? "Blocked" : "Allowed"}
-                  </Badge>
-                }
+                details={verdict.rule ? `${names(verdict.reasons)} · Rule ${verdict.rule}` : "On no list"}
+                actions={<Decision blocked={verdict.blocked} />}
               />,
             ]}
           </Rows>
