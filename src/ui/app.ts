@@ -13,8 +13,9 @@ import {
 } from "./components";
 import "./styles.css";
 import { createClient } from "../client";
-import type { List, LogFilter, LogRow, Settings, Summary } from "../contract";
+import type { List, LogRow, Settings, Summary } from "../contract";
 import { rootDomain } from "../root-domain";
+import { createLiveLog, keyOf } from "./live-log";
 
 /** The element of index.html with this id. */
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -336,8 +337,6 @@ async function busy<T>(container: HTMLElement, work: () => Promise<T>): Promise<
   }
 }
 
-const logKey = ({ at, device, domain, blocked, reasons }: LogRow) => [at, device, domain, blocked, reasons].join(" ");
-
 function logTime({ at, hits }: LogRow) {
   const count = hits > 1 ? ` · ${number(hits)}×` : "";
   return el("time", { title: new Date(at).toLocaleString() }, ago(at) + count);
@@ -360,72 +359,41 @@ function logItem(row: LogRow) {
     actions: [menu(`Actions for ${row.domain}`, act("deny", "Block"), act("allow", "Allow"))],
     accent: row.blocked ? "destructive" : undefined,
   });
-  node.dataset.key = logKey(row);
+  node.dataset.key = keyOf(row);
   return node;
 }
 
-const logRows = () => $$("#log-list > .item");
-const logFilter = (): LogFilter => ({
-  search: field("logs-q").value,
-  blocked: $("logs-blocked").ariaChecked === "true" || undefined,
-  device: field("logs-device").value,
+const log = createLiveLog({
+  load: (input) => api.log.page(input),
+  isInUse: () =>
+    Boolean(document.hidden || $("app").hidden || $("logs").hidden) ||
+    $("log-list").matches(":has([aria-expanded=true]), :focus-within"),
+  render({ rows, live, hasMore }) {
+    // Known rows stay, so that their icons do not flicker.
+    const known = new Map($$("#log-list > .item").map((node) => [node.dataset.key, node]));
+    const nodes = rows.map((row) => {
+      const node = known.get(keyOf(row));
+      node?.querySelector("time")?.replaceWith(logTime(row));
+      return node ?? logItem(row);
+    });
+    fill($("log-list"), nodes, "Nothing found.");
+    $("logs-footer").hidden = !hasMore;
+    $("logs-live").querySelector<HTMLElement>(".status-dot")!.dataset.state = live ? "on" : "";
+    $("logs-live").lastElementChild!.textContent = live ? "Live" : "Paused";
+  },
 });
-
-/** Offset of the next page of the log. */
-let nextLogs: number | null = null;
-/** The first page follows the log. Whoever reads older queries keeps them where they are. */
-let logsLive = true;
-let logRequest = 0;
-
-async function fetchLogs(offset = 0) {
-  const request = ++logRequest;
-  const page = await api.log.page({ ...logFilter(), offset });
-  // Otherwise a newer request has taken over, for example with another filter.
-  if (request !== logRequest) return null;
-  nextLogs = page.next;
-  $("logs-footer").hidden = nextLogs === null;
-  return page.rows;
-}
 
 async function renderLogs() {
   await renderDeviceFilters();
-  const rows = await busy($("log-list"), () => fetchLogs());
-  if (!rows) return;
-  fill($("log-list"), rows.map(logItem), "Nothing found.");
-  showLive(true);
-}
-
-async function renderMoreLogs() {
-  if (nextLogs === null) return;
-  const offset = nextLogs;
-  const rows = await busy($("log-list"), () => fetchLogs(offset));
-  if (!rows) return;
-  $("log-list").append(...rows.map(logItem));
-  showLive(false);
-}
-
-function showLive(live: boolean) {
-  logsLive = live;
-  $("logs-live").querySelector<HTMLElement>(".status-dot")!.dataset.state = live ? "on" : "";
-  $("logs-live").lastElementChild!.textContent = live ? "Live" : "Paused";
-}
-
-async function followLogs() {
-  const inUse = $("log-list").matches(":has([aria-expanded=true]), :focus-within, [aria-busy]");
-  if (document.hidden || $("app").hidden || $("logs").hidden || inUse || !logsLive) return;
-  const rows = await fetchLogs();
-  if (!rows) return;
-  // Known rows stay, so that their icons do not flicker.
-  const known = new Map(logRows().map((node) => [node.dataset.key, node]));
-  const nodes = rows.map((row) => {
-    const node = known.get(logKey(row));
-    node?.querySelector("time")?.replaceWith(logTime(row));
-    return node ?? logItem(row);
-  });
-  fill($("log-list"), nodes, "Nothing found.");
+  const filter = {
+    search: field("logs-q").value,
+    blocked: $("logs-blocked").ariaChecked === "true" || undefined,
+    device: field("logs-device").value,
+  };
+  await busy($("log-list"), () => log.open(filter));
 }
 // A failure shows as soon as somebody does something. The next round may work again.
-setInterval(() => followLogs().catch(console.warn), 5000);
+setInterval(() => log.follow().catch(console.warn), 5000);
 
 async function renderSettings() {
   field("blockMode").value = settings.blockMode;
@@ -504,7 +472,7 @@ $("logs-device").onchange = () => run(null, renderLogs);
 $("logs-options").addEventListener("click", ({ target }) => {
   if ((target as Element).closest("#logs-blocked")) void run(null, renderLogs);
 });
-$("logs-more").onclick = () => run($<HTMLButtonElement>("logs-more"), renderMoreLogs);
+$("logs-more").onclick = () => run($<HTMLButtonElement>("logs-more"), () => busy($("log-list"), () => log.more()));
 onSubmit($("settings-form"), async () => {
   settings = await api.settings.update({
     blockMode: field("blockMode").value as Settings["blockMode"],
