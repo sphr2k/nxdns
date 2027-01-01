@@ -3,20 +3,15 @@ import { AlertDialog } from "@react-spectrum/s2/AlertDialog";
 import { DialogContainer } from "@react-spectrum/s2/Dialog";
 import { Header, Heading, Menu, MenuItem, MenuSection, MenuTrigger, Text } from "@react-spectrum/s2/Menu";
 import { Provider } from "@react-spectrum/s2/Provider";
-import {
-  SideNav,
-  SideNavItem,
-  SideNavItemContent,
-  SideNavItemLink,
-  SideNavPanel,
-} from "@react-spectrum/s2/SideNavPanel";
 import { ToastContainer } from "@react-spectrum/s2/Toast";
+import ChevronDoubleLeft from "@react-spectrum/s2/icons/ChevronDoubleLeft";
+import ChevronDoubleRight from "@react-spectrum/s2/icons/ChevronDoubleRight";
 import MenuHamburger from "@react-spectrum/s2/icons/MenuHamburger";
 import UserAvatar from "@react-spectrum/s2/icons/UserAvatar";
 import { style } from "@react-spectrum/s2/style" with { type: "macro" };
 import { useQuery } from "@tanstack/react-query";
-import { Outlet, useRouter, useRouterState } from "@tanstack/react-router";
-import { createContext, type CSSProperties, type ReactNode, useContext, useEffect, useState } from "react";
+import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { App } from "./app";
 import { SIGNED_OUT } from "./queries";
@@ -72,8 +67,8 @@ export function Shell({ app }: { app: App }) {
             zIndex: 1,
             display: "flex",
             alignItems: "center",
-            gap: 8,
-            paddingX: { default: 12, md: 20 },
+            gap: { default: 8, md: 12 },
+            paddingX: { default: 12, md: 16 },
             paddingY: 12,
             backgroundColor: "layer-1",
           })}
@@ -99,7 +94,7 @@ export function Shell({ app }: { app: App }) {
         </header>
 
         <div className={style({ gridArea: "sidebar", display: { default: "none", md: "block" }, minHeight: 0 })}>
-          <Sidebar sections={sections} path={path} />
+          <Sidebar sections={sections} />
         </div>
 
         <main
@@ -138,49 +133,85 @@ export function Shell({ app }: { app: App }) {
 
 const COLLAPSED = "sidebar-collapsed";
 
-function Sidebar({ sections, path }: { sections: App["sections"]; path: string }) {
+/** As wide as its longest entry, or only as its icons. */
+function Sidebar({ sections }: { sections: App["sections"] }) {
   const [isCollapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED) === "yes");
-  const change = (collapsed: boolean) => {
-    setCollapsed(collapsed);
-    localStorage.setItem(COLLAPSED, collapsed ? "yes" : "no");
+  const toggle = () => {
+    setCollapsed(!isCollapsed);
+    localStorage.setItem(COLLAPSED, isCollapsed ? "no" : "yes");
   };
   return (
-    <SideNavPanel
-      isCollapsed={isCollapsed}
-      onCollapsedChange={change}
-      styles={style({ width: "fit", marginX: 8 })}
-      // Entries have no size of their own. This makes them as large as body text, with their icons.
-      UNSAFE_style={{ "--s2-font-size-base": 16 } as CSSProperties}
+    <div
+      className={style({
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "start",
+        boxSizing: "border-box",
+        height: "full",
+        overflowY: "auto",
+        paddingX: 12,
+        paddingY: 8,
+      })}
     >
-      <SideNav aria-label="Sections" selectedRoute={path} styles={style({ width: "full" })}>
+      <nav
+        aria-label="Sections"
+        className={style({ display: "flex", flexDirection: "column", gap: 8, flexGrow: 1, width: "full" })}
+      >
         {sections.map(({ path, label, icon: Icon }) => (
-          <SideNavItem key={path} id={path} href={path} textValue={label}>
-            <SideNavItemContent>
-              <SideNavItemLink>
-                <Icon />
-                <Text>
-                  <span className={style({ display: "grid" })}>
-                    <span className={style({ gridColumnStart: 1, gridRowStart: 1 })}>{label}</span>
-                    {/* The selected entry is bold. This keeps its room, so that the sidebar has one width on every page. */}
-                    <span
-                      aria-hidden
-                      className={style({
-                        gridColumnStart: 1,
-                        gridRowStart: 1,
-                        fontWeight: "bold",
-                        visibility: "hidden",
-                      })}
-                    >
-                      {label}
-                    </span>
-                  </span>
-                </Text>
-              </SideNavItemLink>
-            </SideNavItemContent>
-          </SideNavItem>
+          <Link
+            key={path}
+            to={path}
+            title={isCollapsed ? label : undefined}
+            className={style({
+              display: "flex",
+              alignItems: "center",
+              font: "ui-lg",
+              textDecoration: "none",
+              borderRadius: "default",
+              outlineColor: "focus-ring",
+              outlineWidth: 2,
+              outlineOffset: 2,
+              outlineStyle: { default: "none", ":focus-visible": "solid" },
+            })}
+          >
+            {({ isActive }) => (
+              <>
+                <span
+                  className={style({
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                    size: 32,
+                    borderRadius: "default",
+                    backgroundColor: { default: "transparent", ":is(a:hover *)": "gray-200", isActive: "neutral" },
+                    "--iconPrimary": { type: "fill", value: { default: "gray-800", isActive: "gray-25" } },
+                  })({ isActive })}
+                >
+                  <Icon />
+                </span>
+                <span
+                  className={style({
+                    color: { default: "neutral-subdued", ":is(a:hover *)": "neutral", isActive: "neutral" },
+                    paddingStart: { default: 8, isCollapsed: 0 },
+                    paddingEnd: { default: 8, isCollapsed: 0 },
+                    width: { default: "fit", isCollapsed: 0 },
+                    overflow: "clip",
+                    whiteSpace: "nowrap",
+                    transition: { default: "[width, padding]", "@media (prefers-reduced-motion: reduce)": "none" },
+                  })({ isActive, isCollapsed })}
+                >
+                  {label}
+                </span>
+              </>
+            )}
+          </Link>
         ))}
-      </SideNav>
-    </SideNavPanel>
+      </nav>
+      <ActionButton isQuiet aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"} onPress={toggle}>
+        {isCollapsed ? <ChevronDoubleRight /> : <ChevronDoubleLeft />}
+      </ActionButton>
+    </div>
   );
 }
 
