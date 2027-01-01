@@ -1,5 +1,6 @@
-import { isAuthenticated, isFromDashboard } from "./access";
-import { rpcHandler } from "./api";
+import { isSignedIn } from "../worker-kit/access";
+import { isRpc } from "../worker-kit/rpc";
+import { handleRpc } from "./api";
 import { findDevice } from "./devices";
 import type { WorkerEnv } from "./env";
 import { json, text } from "./http";
@@ -10,30 +11,19 @@ import { resolve } from "./resolve";
 import { readSettings } from "./settings";
 
 const DNS_PATH = "/dns-query/";
-const RPC_PATH = "/rpc";
 
-async function route(request: Request, env: WorkerEnv): Promise<Response> {
+async function route(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const { method } = request;
-  if (url.pathname.startsWith(`${RPC_PATH}/`)) return rpc(request, env, url);
+  if (isRpc(url)) return handleRpc(request, env, ctx);
   if (url.pathname === "/api/icon" && method === "GET") {
-    return (await isAuthenticated(request, env)) ? icon(url.searchParams.get("domain")) : text("Not signed in", 401);
+    return (await isSignedIn(request, env, ctx)) ? icon(url.searchParams.get("domain")) : text("Not signed in", 401);
   }
   if (url.pathname.startsWith(DNS_PATH) && (method === "GET" || method === "POST")) {
     return resolve(request, env, url, url.pathname.slice(DNS_PATH.length));
   }
   if (url.pathname === "/apple.mobileconfig" && method === "GET") return profile(env, url);
   return text("Not found", 404);
-}
-
-/** The dashboard, behind the login. */
-async function rpc(request: Request, env: WorkerEnv, url: URL): Promise<Response> {
-  if (!(await isAuthenticated(request, env))) return json({ error: "Not signed in" }, 401);
-  if (!isFromDashboard(request, url)) return json({ error: "Not from the dashboard" }, 403);
-  const { response } = await rpcHandler.handle(request, { prefix: RPC_PATH, context: { env } });
-  if (!response) return json({ error: "Not found" }, 404);
-  response.headers.set("cache-control", "no-store");
-  return response;
 }
 
 async function profile(env: WorkerEnv, url: URL): Promise<Response> {
@@ -50,9 +40,9 @@ async function profile(env: WorkerEnv, url: URL): Promise<Response> {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     try {
-      return await route(request, env);
+      return await route(request, env, ctx);
     } catch (error) {
       // Without the URL: it can contain the key of a device.
       console.error(error);

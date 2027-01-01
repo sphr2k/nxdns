@@ -1,59 +1,26 @@
-import { generateKeyPair } from "jose";
 import { beforeEach, expect, test, vi } from "vitest";
-import {
-  addDevice,
-  createToken,
-  DEFAULT_LISTS,
-  ORIGIN,
-  serveLists,
-  SOURCES,
-  startWorker,
-  type TestWorker,
-} from "./helpers";
+import { access, addDevice, DEFAULT_LISTS, ORIGIN, serveLists, SOURCES, startWorker, type TestWorker } from "./helpers";
 
 let worker: TestWorker;
 beforeEach(async () => void (worker = await startWorker()));
 
 /** A call without the client. */
-const post = async (path: string, token?: string, headers: Record<string, string> = { origin: ORIGIN }, body = "{}") =>
+const post = async (path: string, token?: string) =>
   worker.call(path, {
     method: "POST",
-    headers: { "content-type": "application/json", ...headers, ...(token && { "cf-access-jwt-assertion": token }) },
-    body,
+    headers: { "content-type": "application/json", origin: ORIGIN, ...(token && { "cf-access-jwt-assertion": token }) },
+    body: "{}",
   });
 
-test("only tokens of our Access application get in", async () => {
-  for (const path of ["/rpc/settings/get", "/rpc/settings/update"]) {
-    const status = async (token?: string) => (await post(path, token)).status;
-    expect(await status()).toBe(401);
-    expect(await status("nonsense")).toBe(401);
-    expect(await status(await createToken({ aud: "other" }))).toBe(401);
-    expect(await status(await createToken({ iss: "https://other.cloudflareaccess.com" }))).toBe(401);
-    expect(await status(await createToken({ exp: "-1h" }))).toBe(401);
-    expect(await status(await createToken({}, (await generateKeyPair("RS256")).privateKey))).toBe(401);
-  }
+test("the dashboard needs the login", async () => {
+  expect((await post("/rpc/settings/get")).status).toBe(401);
   expect((await worker.call("/api/icon?domain=example.com")).status).toBe(401);
-  expect((await post("/rpc/settings/get", await createToken())).status).toBe(200);
-});
-
-test("without configuration, nobody gets in", async () => {
-  worker = await startWorker({ ACCESS_ISSUER: "", ACCESS_AUD: "" } as object);
-  expect((await post("/rpc/settings/get", await createToken())).status).toBe(401);
-});
-
-test("only a POST from the dashboard itself is accepted", async () => {
-  const token = await createToken();
-  const change = '{"json":{"upstream":"google"}}';
-  expect((await post("/rpc/settings/update", token, { origin: "https://evil.com" }, change)).status).toBe(403);
-  expect((await post("/rpc/settings/update", token, {}, change)).status).toBe(403);
-  const get = await worker.call("/rpc/settings/get", { headers: { "cf-access-jwt-assertion": token, origin: ORIGIN } });
-  expect(get.status).toBe(403);
-  expect(await worker.api.settings.get()).toEqual(DEFAULTS);
+  expect((await post("/rpc/settings/get", await access.createToken())).status).toBe(200);
 });
 
 test("unknown routes", async () => {
   expect((await worker.call("/nothing")).status).toBe(404);
-  expect((await post("/rpc/nothing", await createToken())).status).toBe(404);
+  expect((await post("/rpc/nothing", await access.createToken())).status).toBe(404);
 });
 
 test("unexpected errors stay in the log", async () => {
@@ -62,7 +29,7 @@ test("unexpected errors stay in the log", async () => {
   const response = await worker.call("/apple.mobileconfig?key=secret");
   expect(response.status).toBe(500);
   expect(await response.text()).not.toContain("detail");
-  const answer = await post("/rpc/settings/get", await createToken());
+  const answer = await post("/rpc/settings/get", await access.createToken());
   expect(answer.status).toBe(500);
   expect(await answer.text()).not.toContain("detail");
   expect(error).toHaveBeenCalledTimes(2);
@@ -203,7 +170,7 @@ test("refresh", async () => {
 });
 
 test("the icon of a site", async () => {
-  const headers = { "cf-access-jwt-assertion": await createToken() };
+  const headers = { "cf-access-jwt-assertion": await access.createToken() };
   const icon = (path: string) => worker.call(`/api/${path}`, { headers });
   const url = "https://icons.duckduckgo.com/ip3/example.co.uk.ico";
   worker.web[url] = () => new Response("icon", { headers: { "content-type": "image/x-icon" } });

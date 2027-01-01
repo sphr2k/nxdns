@@ -18,6 +18,8 @@ A private DNS over HTTPS resolver with blocklists, for the devices of one person
 
 **Contract.** `src/contract.ts` defines every operation of the dashboard with [oRPC](https://orpc.dev) and Zod. The Worker implements it in `src/api.ts`. The dashboard and the tests call it through `src/client.ts`, so the compiler notices when one side changes. Changes name what should happen, such as blocking a domain, and the Worker reads the current settings before it applies them. An old tab therefore undoes nothing.
 
+**Shared parts.** [`worker-kit`](worker-kit/README.md) holds what other Workers can use too: the login check, the oRPC endpoint and signed tokens for tests.
+
 ## Bindings
 
 `cloudflare.config.ts` declares them:
