@@ -84,7 +84,7 @@ export function AreaChart({ title, points }: { title: string; points: Point[] })
     <ul
       ref={legend}
       className={style({
-        font: "ui-sm",
+        font: "ui",
         color: "neutral-subdued",
         // The color of the grid. There is no border here.
         borderColor: "gray-200",

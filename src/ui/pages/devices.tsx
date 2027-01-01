@@ -42,13 +42,7 @@ export function DevicesPage() {
           <Row
             key={device.name}
             title={device.name}
-            status={
-              device.name === connection.data && (
-                <StatusLight size="S" variant="positive">
-                  Using nxdns here
-                </StatusLight>
-              )
-            }
+            status={device.name === connection.data && <StatusLight variant="positive">Using nxdns here</StatusLight>}
             actions={
               <>
                 <Button

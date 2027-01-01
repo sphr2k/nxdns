@@ -20,8 +20,8 @@ export const Block = ({ title, text, action, children }: BlockProps) => (
     {(title || text || action) && (
       <div className={style({ display: "flex", alignItems: "center", gap: 16 })}>
         <div className={style({ flexGrow: 1 })}>
-          {title && <h2 className={style({ font: "title-lg", margin: 0 })}>{title}</h2>}
-          {text && <p className={style({ font: "body-sm", color: "neutral-subdued", margin: 0 })}>{text}</p>}
+          {title && <h2 className={style({ font: "heading-sm", margin: 0 })}>{title}</h2>}
+          {text && <p className={style({ font: "body", color: "neutral-subdued", margin: 0 })}>{text}</p>}
         </div>
         <div className={style({ flexShrink: 0 })}>{action}</div>
       </div>
@@ -48,7 +48,7 @@ export const Rows = ({ empty, isStale, children }: { empty: string; isStale?: bo
       {children}
     </ol>
   ) : (
-    <p className={style({ font: "body-sm", color: "neutral-subdued", margin: 0 })}>{empty}</p>
+    <p className={style({ font: "body", color: "neutral-subdued", margin: 0 })}>{empty}</p>
   );
 
 interface RowProps {
@@ -62,7 +62,7 @@ interface RowProps {
   actions?: ReactNode;
 }
 
-const rowText = style({ font: "ui-sm", color: "neutral-subdued", overflowWrap: "anywhere" });
+const rowText = style({ font: "ui", color: "neutral-subdued", overflowWrap: "anywhere" });
 
 export const Row = ({ media, title, status, text, details, actions }: RowProps) => (
   <li
@@ -81,12 +81,12 @@ export const Row = ({ media, title, status, text, details, actions }: RowProps) 
     {media}
     <div className={style({ flexGrow: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 })}>
       <div className={style({ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 16 })}>
-        <span className={style({ font: "ui", fontWeight: "bold", minWidth: 0, overflowWrap: "anywhere" })}>
+        <span className={style({ font: "ui-lg", fontWeight: "bold", minWidth: 0, overflowWrap: "anywhere" })}>
           {title}
         </span>
         {status}
       </div>
-      {text && <div className={style({ font: "ui-sm", overflowWrap: "anywhere" })}>{text}</div>}
+      {text && <div className={style({ font: "ui", overflowWrap: "anywhere" })}>{text}</div>}
       {details && <div className={rowText}>{details}</div>}
     </div>
     {actions && (

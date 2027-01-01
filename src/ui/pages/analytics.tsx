@@ -109,7 +109,7 @@ export default function AnalyticsPage() {
 
 const Stat = ({ label, value }: { label: string; value: string }) => (
   <div>
-    <dt className={style({ font: "ui-sm", color: "neutral-subdued" })}>{label}</dt>
+    <dt className={style({ font: "ui", color: "neutral-subdued" })}>{label}</dt>
     <dd
       className={style({
         font: { default: "title-xl", md: "title-2xl" },
@@ -137,7 +137,7 @@ const TopList = ({ title, rows, media, describe = (name) => name }: TopListProps
           key={name}
           media={media?.(name)}
           title={describe(name)}
-          actions={<span className={style({ font: "ui", fontVariantNumeric: "tabular-nums" })}>{number(hits)}</span>}
+          actions={<span className={style({ font: "ui-lg", fontVariantNumeric: "tabular-nums" })}>{number(hits)}</span>}
         />
       ))}
     </Rows>

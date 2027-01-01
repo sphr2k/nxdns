@@ -16,7 +16,7 @@ import UserAvatar from "@react-spectrum/s2/icons/UserAvatar";
 import { style } from "@react-spectrum/s2/style" with { type: "macro" };
 import { useQuery } from "@tanstack/react-query";
 import { Outlet, useRouter, useRouterState } from "@tanstack/react-router";
-import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { createContext, type CSSProperties, type ReactNode, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { App } from "./app";
 import { SIGNED_OUT } from "./queries";
@@ -73,8 +73,8 @@ export function Shell({ app }: { app: App }) {
             display: "flex",
             alignItems: "center",
             gap: 8,
-            paddingX: 12,
-            paddingY: 8,
+            paddingX: { default: 12, md: 20 },
+            paddingY: 12,
             backgroundColor: "layer-1",
           })}
         >
@@ -93,8 +93,8 @@ export function Shell({ app }: { app: App }) {
               </Menu>
             </MenuTrigger>
           </div>
-          <img src={icon} alt="" className={style({ size: 24, marginStart: { md: 4 } })} />
-          <strong className={style({ font: "title", flexGrow: 1 })}>{name}</strong>
+          <img src={icon} alt="" className={style({ size: 24 })} />
+          <strong className={style({ font: "heading-sm", flexGrow: 1 })}>{name}</strong>
           <UserMenu signIn={signIn} hasSettings={Boolean(settings)} />
         </header>
 
@@ -107,8 +107,8 @@ export function Shell({ app }: { app: App }) {
             gridArea: "main",
             minWidth: 0,
             overflow: { md: "auto" },
-            paddingX: { default: 16, md: 32 },
-            paddingTop: 24,
+            paddingX: { default: 16, md: 20 },
+            paddingTop: 20,
             paddingBottom: 64,
             backgroundColor: "base",
             borderTopStartRadius: "xl",
@@ -145,14 +145,36 @@ function Sidebar({ sections, path }: { sections: App["sections"]; path: string }
     localStorage.setItem(COLLAPSED, collapsed ? "yes" : "no");
   };
   return (
-    <SideNavPanel isCollapsed={isCollapsed} onCollapsedChange={change} styles={style({ width: 208, marginX: 8 })}>
+    <SideNavPanel
+      isCollapsed={isCollapsed}
+      onCollapsedChange={change}
+      styles={style({ width: "fit", marginX: 8 })}
+      // Entries have no size of their own. This makes them as large as body text, with their icons.
+      UNSAFE_style={{ "--s2-font-size-base": 16 } as CSSProperties}
+    >
       <SideNav aria-label="Sections" selectedRoute={path} styles={style({ width: "full" })}>
         {sections.map(({ path, label, icon: Icon }) => (
           <SideNavItem key={path} id={path} href={path} textValue={label}>
             <SideNavItemContent>
               <SideNavItemLink>
                 <Icon />
-                <Text>{label}</Text>
+                <Text>
+                  <span className={style({ display: "grid" })}>
+                    <span className={style({ gridColumnStart: 1, gridRowStart: 1 })}>{label}</span>
+                    {/* The selected entry is bold. This keeps its room, so that the sidebar has one width on every page. */}
+                    <span
+                      aria-hidden
+                      className={style({
+                        gridColumnStart: 1,
+                        gridRowStart: 1,
+                        fontWeight: "bold",
+                        visibility: "hidden",
+                      })}
+                    >
+                      {label}
+                    </span>
+                  </span>
+                </Text>
               </SideNavItemLink>
             </SideNavItemContent>
           </SideNavItem>
