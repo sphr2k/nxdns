@@ -1,10 +1,11 @@
-import { decide, type Verdict } from "./decide";
+import type { Settings, Verdict } from "./contract";
+import { decide } from "./decide";
 import { findDevice } from "./devices";
 import { blockedAnswer, cnameTargets, DNS_TYPE, parseQuery, type Query, TTL } from "./dns-message";
 import type { WorkerEnv } from "./env";
 import { text } from "./http";
 import { noteProbe } from "./probe";
-import { currentSettings, type Settings, UPSTREAMS } from "./settings";
+import { currentSettings, UPSTREAMS } from "./settings";
 import { record } from "./stats";
 
 const MAX_BYTES = 4096;

@@ -5,7 +5,7 @@ import type { WorkerEnv } from "./env";
 type Devices = Record<string, string>;
 
 const STORE_KEY = "devices";
-const NAME_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
+export const isDeviceName = (name: string): boolean => /^[a-z0-9][a-z0-9-]{0,31}$/.test(name);
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -36,10 +36,10 @@ export async function listDevices(env: WorkerEnv): Promise<string[]> {
   return Object.keys(await read(env)).sort();
 }
 
-/** Returns the key of the new device, or null if the name is invalid or taken. */
-export async function addDevice(env: WorkerEnv, name: unknown): Promise<string | null> {
+/** Returns the key of the new device, or null if the name is taken. */
+export async function addDevice(env: WorkerEnv, name: string): Promise<string | null> {
   const current = await read(env);
-  if (typeof name !== "string" || !NAME_RE.test(name) || Object.hasOwn(current, name)) return null;
+  if (Object.hasOwn(current, name)) return null;
   const key = createKey();
   await save(env, { ...current, [name]: await hash(key) });
   return key;

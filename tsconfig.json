@@ -11,5 +11,7 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["src", "test", "*.config.ts", ".cloudflare/types"]
+  "include": ["src", "test", "*.config.ts", ".cloudflare/types"],
+  // The dashboard has a configuration of its own, as the types of browsers and Workers contradict each other.
+  "exclude": ["src/ui", "test/ui"]
 }

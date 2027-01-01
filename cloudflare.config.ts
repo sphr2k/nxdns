@@ -11,7 +11,7 @@ export default defineConfig(({ mode }) => {
       name: "nxdns",
       compatibilityDate: "2026-12-01",
       entrypoint,
-      assets: { runWorkerFirst: ["/api/*", "/dns-query/*", "/apple.mobileconfig"] },
+      assets: { runWorkerFirst: ["/rpc/*", "/api/*", "/dns-query/*", "/apple.mobileconfig"] },
       // The path of a query is the key of a device. Invocation logs would contain it.
       observability: { enabled: false },
       ...(live && {

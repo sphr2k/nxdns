@@ -41,7 +41,7 @@ test("an answer without cache-control is kept for a minute", async () => {
 });
 
 test("the upstream of the settings", async () => {
-  await worker.api("PUT", "settings", { upstream: "quad9" });
+  await worker.api.settings.update({ upstream: "quad9" });
   worker.web["https://dns.quad9.net/dns-query"] = () => new Response("quad9");
   expect((await worker.call(`/dns-query/${key}?dns=${base64url(createQuery("a.com"))}`)).status).toBe(200);
   expect(upstreamRequests()).toEqual([]);
@@ -82,7 +82,7 @@ test("a blocked name never reaches the upstream and is logged with all lists", a
 });
 
 test("blocking with NXDOMAIN", async () => {
-  await worker.api("PUT", "settings", { blockMode: "nxdomain" });
+  await worker.api.settings.update({ blockMode: "nxdomain" });
   expect((await ask(worker, key, createQuery("ads.com"))).packet).toMatchObject({ rcode: "NXDOMAIN", answers: [] });
 });
 
@@ -97,8 +97,8 @@ test("the connection test", async () => {
   expect(packet?.rcode).toBe("NXDOMAIN");
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(worker.logged).toEqual([]);
-  expect(await (await worker.api("GET", `probe?id=${id}`)).json()).toEqual({ device: "phone" });
-  expect(await (await worker.api("GET", "probe?id=other")).json()).toEqual({ device: null });
+  expect(await worker.api.devices.probe({ id })).toEqual({ device: "phone" });
+  expect(await worker.api.devices.probe({ id: crypto.randomUUID() })).toEqual({ device: null });
 });
 
 const cloaked: DnsPacket.ResourceRecord[] = [
@@ -115,7 +115,7 @@ test("a CNAME to a blocked name blocks the query", async () => {
 });
 
 test.each(["www.shop.de", "cdn.shop.de"])("%s on the allowlist ends the search for cloaking", async (domain) => {
-  await worker.api("PUT", "settings", { allow: [domain] });
+  await worker.api.rules.allow({ domain });
   worker.upstream(cloaked);
   expect((await ask(worker, key, createQuery("www.shop.de"))).packet?.answers).toHaveLength(3);
   expect(worker.logged).toEqual([{ indexes: ["phone"], blobs: ["www.shop.de", "allowlist"], doubles: [0] }]);

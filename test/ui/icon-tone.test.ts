@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { isDark } from "../src/ui/icon-tone";
+import { isDark } from "../../src/ui/icon-tone";
 
-const pixels = (count, ...pixel) => Array.from({ length: count }, () => pixel).flat();
+const pixels = (count: number, ...pixel: number[]) => Array.from({ length: count }, () => pixel).flat();
 
 it("finds icons that disappear on a dark page", () => {
   const black = pixels(20, 18, 18, 18, 255);

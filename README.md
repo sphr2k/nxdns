@@ -16,6 +16,8 @@ A private DNS over HTTPS resolver with blocklists, for the devices of one person
 
 **Logs.** Every query is written to Workers Analytics Engine with its device, domain and the lists that matched. Cloudflare deletes it after three months. The log in the dashboard is live: it follows new queries as long as the first page is shown.
 
+**Contract.** `src/contract.ts` defines every operation of the dashboard with [oRPC](https://orpc.dev) and Zod. The Worker implements it in `src/api.ts`. The dashboard and the tests call it through `src/client.ts`, so the compiler notices when one side changes. Changes name what should happen, such as blocking a domain, and the Worker reads the current settings before it applies them. An old tab therefore undoes nothing.
+
 ## Bindings
 
 `cloudflare.config.ts` declares them:
@@ -33,7 +35,7 @@ The Worker also needs a daily cron trigger, which updates the lists. Invocation 
 
 ## Login
 
-Cloudflare Access protects the dashboard. Create a self-hosted application for the hostname, and set `ACCESS_AUD` to its audience. Devices cannot sign in, so make `/dns-query/*` and `/apple.mobileconfig` public with path overrides. The Worker checks the token of Access on every call of `/api/*`.
+Cloudflare Access protects the dashboard. Create a self-hosted application for the hostname, and set `ACCESS_AUD` to its audience. Devices cannot sign in, so make `/dns-query/*` and `/apple.mobileconfig` public with path overrides. The Worker checks the token of Access on every call of `/rpc/*` and `/api/icon`.
 
 ## Development
 

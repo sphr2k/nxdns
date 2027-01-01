@@ -1,15 +1,7 @@
 import { findInLists } from "./blocklist";
+import type { Settings, Verdict } from "./contract";
 import { withParents } from "./domain";
 import type { WorkerEnv } from "./env";
-import type { Settings } from "./settings";
-
-export interface Verdict {
-  blocked: boolean;
-  /** "allowlist", "denylist" or the ids of all lists that match. Empty if nothing matches. */
-  reasons: string[];
-  /** The domain that matches, the most specific one. */
-  rule: string | null;
-}
 
 /** A rule matches its domain and all subdomains. */
 export async function decide(env: WorkerEnv, settings: Settings, name: string): Promise<Verdict> {

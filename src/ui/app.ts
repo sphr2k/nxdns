@@ -7,61 +7,73 @@ import {
   fill,
   iconButton,
   item,
+  type ItemOptions,
   menu,
   menuItem,
 } from "./components";
 import "./styles.css";
+import { createClient } from "../client";
+import type { List, LogFilter, LogRow, Settings, Summary } from "../contract";
 import { rootDomain } from "../root-domain";
 
-const $ = (id) => document.getElementById(id);
-const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-let settings;
-let listNames = {};
+/** The element of index.html with this id. */
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const $$ = <T extends HTMLElement = HTMLElement>(selector: string) => [...document.querySelectorAll<T>(selector)];
+const field = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id);
+const dialog = (id: string) => $<HTMLDialogElement>(id);
+let settings: Settings;
+let listNames: Record<string, string> = {};
+
+const api = createClient({
+  fetch: async (url, init) => {
+    const headers = new Headers(init.headers);
+    // With this header, Access answers 401 instead of redirecting to the login.
+    headers.set("x-requested-with", "XMLHttpRequest");
+    const response = await fetch(url, { ...init, headers });
+    if (response.status === 401) throw new Error("You are not signed in. Reload the page.");
+    return response;
+  },
+});
 
 const dark = matchMedia("(prefers-color-scheme: dark)");
 const applyTheme = () => document.documentElement.classList.toggle("dark", dark.matches);
 dark.addEventListener("change", applyTheme);
 applyTheme();
 
-function toast(category, title, description) {
+type Toaster = HTMLElement & { toast(options: { category: string; title: string; description?: string }): void };
+
+function toast(category: "success" | "error", title: string, description?: string) {
+  const toaster = $<Toaster>("toaster");
   // An open dialog covers the page. The popover that is shown last lies above the dialog.
-  $("toaster").hidePopover();
-  $("toaster").showPopover();
-  $("toaster").toast({ category, title, description });
+  toaster.hidePopover();
+  toaster.showPopover();
+  toaster.toast({ category, title, description });
 }
 
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
 /** Runs `work` with the button off and shows what goes wrong. */
-async function run(button, work) {
+async function run(button: HTMLButtonElement | null, work: () => unknown) {
   if (button) button.disabled = true;
   try {
     await work();
   } catch (error) {
-    toast("error", "That did not work", error.message);
+    toast("error", "That did not work", messageOf(error));
   } finally {
     if (button) button.disabled = false;
   }
 }
 
 /** Runs `work` when the form is sent. */
-function onSubmit(form, work) {
+function onSubmit(form: HTMLElement, work: () => unknown) {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    void run(event.submitter, work);
+    void run(event.submitter as HTMLButtonElement | null, work);
   });
 }
 
-async function api(method, path, body) {
-  // With this header, Access answers 401 instead of redirecting to the login.
-  const headers = { "x-requested-with": "XMLHttpRequest", ...(body && { "content-type": "application/json" }) };
-  const response = await fetch(path, { method, headers, ...(body && { body: JSON.stringify(body) }) });
-  if (response.status === 401) throw new Error("You are not signed in. Reload the page.");
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
-  return data;
-}
-
-const number = (n) => new Intl.NumberFormat("en").format(n);
-const ago = (time) => {
+const number = (n: number) => new Intl.NumberFormat("en").format(n);
+const ago = (time: number) => {
   const minutes = Math.round((Date.now() - time) / 60_000);
   const format = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
   if (minutes < 60) return format.format(-minutes, "minute");
@@ -70,27 +82,27 @@ const ago = (time) => {
 };
 
 /** A button that is off while its work runs. */
-function button(label, work, variant) {
-  const node = plainButton(label, () => run(node, work), variant);
+function button(label: string, work: () => unknown, variant?: string) {
+  const node: HTMLButtonElement = plainButton(label, () => run(node, work), variant);
   return node;
 }
 
 async function start() {
-  settings = await api("GET", "/api/settings");
-  const lists = await api("GET", "/api/lists");
+  settings = await api.settings.get();
+  const lists = await api.lists.all();
   listNames = Object.fromEntries(lists.map(({ id, name }) => [id, name]));
   $("app").hidden = false;
   const tab = $(`tab-${location.hash.slice(1)}`);
   (tab ?? $("tab-devices")).click();
 }
 
-const panels = {
+const panels: Record<string, () => unknown> = {
   devices: renderDevices,
   blocklists: renderLists,
   allow: () => renderDomains("allow"),
   deny: () => renderDomains("deny"),
   analytics: renderAnalytics,
-  logs: () => renderLogs(),
+  logs: renderLogs,
   settings: renderSettings,
 };
 
@@ -101,16 +113,17 @@ async function findConnection() {
     const id = crypto.randomUUID();
     // The name does not exist. Only the lookup matters.
     await fetch(`https://${id}.nxdns.test/`, { signal: AbortSignal.timeout(5000) }).catch(() => {});
-    const { device } = await api("GET", `/api/probe?id=${id}`);
+    const { device } = await api.devices.probe({ id });
     if (device) return device;
   }
   return null;
 }
 
-function showConnection(state, title, text) {
-  $("connection").querySelector(".status-dot").dataset.state = state;
-  $("connection").querySelector("h2").textContent = title;
-  $("connection").querySelector("p").textContent = text;
+function showConnection(state: "on" | "off" | "", title: string, text: string) {
+  const find = (selector: string) => $("connection").querySelector<HTMLElement>(selector)!;
+  find(".status-dot").dataset.state = state;
+  find("h2").textContent = title;
+  find("p").textContent = text;
 }
 
 let checking = false;
@@ -128,7 +141,7 @@ async function renderConnection() {
       );
     }
   } catch (error) {
-    showConnection("", "The connection could not be checked.", error.message);
+    showConnection("", "The connection could not be checked.", messageOf(error));
   } finally {
     checking = false;
   }
@@ -137,7 +150,7 @@ showConnection("", "Checking the connection…", "");
 
 async function renderDevices() {
   void renderConnection();
-  const names = await api("GET", "/api/devices");
+  const names = await api.devices.names();
   fill(
     $("device-list"),
     names.map((name) => item({ title: name, actions: [button("Remove", () => removeDevice(name))] })),
@@ -145,18 +158,19 @@ async function renderDevices() {
   );
 }
 
-async function removeDevice(name) {
+async function removeDevice(name: string) {
   $("ask-title").textContent = `Remove ${name}?`;
-  $("ask").returnValue = "";
-  $("ask").showModal();
-  await new Promise((resolve) => $("ask").addEventListener("close", resolve, { once: true }));
-  if ($("ask").returnValue !== "yes") return;
-  await api("DELETE", `/api/devices?name=${encodeURIComponent(name)}`);
+  const ask = dialog("ask");
+  ask.returnValue = "";
+  ask.showModal();
+  await new Promise((resolve) => ask.addEventListener("close", resolve, { once: true }));
+  if (ask.returnValue !== "yes") return;
+  await api.devices.remove({ name });
   await renderDevices();
 }
 
 /** One list with what is known about it. */
-function listItem({ id, name, description, website, meta }, action) {
+function listItem({ id, name, description, website, meta }: List, action: Node) {
   const state = meta
     ? `${number(meta.count)} entries • Updated ${ago(Date.parse(meta.updatedAt))}`
     : "Not downloaded yet";
@@ -169,16 +183,16 @@ function listItem({ id, name, description, website, meta }, action) {
   });
 }
 
-let catalog = [];
-const isNative = ({ id }) => id.startsWith("native-");
+let catalog: List[] = [];
+const isNative = ({ id }: List) => id.startsWith("native-");
 
 async function renderLists() {
-  catalog = await api("GET", "/api/lists");
-  const rows = (native) =>
+  catalog = await api.lists.all();
+  const rows = (native: boolean) =>
     catalog
       .filter((list) => isNative(list) === native && settings.lists.includes(list.id))
       .map((list) => {
-        const remove = iconButton("close", `Remove ${list.name}`, {
+        const remove: HTMLButtonElement = iconButton("close", `Remove ${list.name}`, {
           onclick: () => run(remove, () => toggleList(list.id)),
         });
         return listItem(list, remove);
@@ -187,16 +201,14 @@ async function renderLists() {
   fill($("native-list"), rows(true), "Nothing added.");
 }
 
-async function toggleList(id) {
-  const others = settings.lists.filter((other) => other !== id);
-  // The first time, the Worker downloads the list before it answers.
-  await save({ lists: settings.lists.includes(id) ? others : [...others, id] });
+async function toggleList(id: string) {
+  settings = await api.lists[settings.lists.includes(id) ? "disable" : "enable"]({ id });
   await renderLists();
 }
 
 let pickNative = false;
 function renderPicker() {
-  const search = $("picker-q").value.trim().toLowerCase();
+  const search = field("picker-q").value.trim().toLowerCase();
   const rows = catalog
     .filter((list) => isNative(list) === pickNative)
     .filter(({ name, description }) => `${name} ${description}`.toLowerCase().includes(search))
@@ -212,69 +224,71 @@ function renderPicker() {
   fill($("picker-list"), rows, "Nothing found.");
 }
 
-function openPicker(native) {
+function openPicker(native: boolean) {
   pickNative = native;
   $("picker-title").textContent = native ? "Add native tracking" : "Add a blocklist";
-  $("picker-q").value = "";
+  field("picker-q").value = "";
   renderPicker();
-  $("picker").showModal();
+  dialog("picker").showModal();
 }
 
-async function save(change) {
-  settings = await api("PUT", "/api/settings", change);
-}
-
-/** Puts a domain on one list and takes it off the other. */
-async function addDomain(kind, domain) {
-  const other = kind === "allow" ? "deny" : "allow";
-  await save({ [kind]: [...settings[kind], domain], [other]: settings[other].filter((d) => d !== domain) });
-}
-
-async function renderDomains(kind) {
-  const remove = async (domain) => {
-    await save({ [kind]: settings[kind].filter((d) => d !== domain) });
+async function renderDomains(kind: "allow" | "deny") {
+  const remove = async (domain: string) => {
+    settings = await api.rules.remove({ domain });
     await renderDomains(kind);
   };
   fill(
-    $$(`[data-list=${kind}]`)[0],
+    $(`${kind}-list`),
     settings[kind].map((domain) => item({ title: domain, actions: [button("Remove", () => remove(domain))] })),
     "Empty.",
   );
 }
 
 /** The registrable part of a domain stands out, as the rest is often random. */
-function domainName(domain) {
+function domainName(domain: string) {
   const root = rootDomain(domain);
   const rest = domain.slice(0, -root.length);
   return el("span", { class: "name" }, ...(rest ? [el("span", { class: "muted" }, rest)] : []), root);
 }
 
-const reasonName = (reason) =>
-  ({ allowlist: "Allowlist", denylist: "Denylist" })[reason] ?? listNames[reason] ?? reason;
-const reasonNames = (reasons) => reasons.map(reasonName).join(", ");
+const reasonName = (reason: string) =>
+  ({ allowlist: "Allowlist", denylist: "Denylist", ...listNames })[reason] ?? reason;
+const reasonNames = (reasons: string[]) => reasons.map(reasonName).join(", ");
 
 /** Fills the device filters and keeps what is selected. */
 async function renderDeviceFilters() {
-  const names = await api("GET", "/api/devices");
-  for (const select of $$("[data-devices]")) {
+  const names = await api.devices.names();
+  for (const select of $$<HTMLSelectElement>("[data-devices]")) {
     const { value } = select;
     select.replaceChildren(new Option("All devices", ""), ...names.map((name) => new Option(name, name)));
     select.value = names.includes(value) ? value : "";
   }
 }
 
+/** Statistics that are less than a minute old, by device and period. Their queries are the expensive ones. */
+const summaries = new Map<string, { at: number; data: Promise<Summary> }>();
+
+function loadSummary(hours: number, device: string): Promise<Summary> {
+  const key = `${device} ${hours}`;
+  const known = summaries.get(key);
+  if (known && Date.now() - known.at < 60_000) return known.data;
+  const data = api.log.summary({ hours, device: device || undefined });
+  summaries.set(key, { at: Date.now(), data });
+  data.catch(() => summaries.delete(key));
+  return data;
+}
+
 async function renderAnalytics() {
   await renderDeviceFilters();
-  const hours = Number($("range").value);
-  const query = new URLSearchParams({ hours, device: $("stats-device").value });
-  const data = await busy($("analytics"), () => api("GET", `/api/stats?${query}`));
-  const sum = (key) => data.series.reduce((total, row) => total + row[key], 0);
+  const hours = Number(field("range").value);
+  const data = await busy($("analytics"), () => loadSummary(hours, field("stats-device").value));
+  const sum = (key: "total" | "blocked") => data.series.reduce((total, row) => total + row[key], 0);
   const [total, blocked] = [sum("total"), sum("blocked")];
   $("total").textContent = number(total);
   $("blocked").textContent = number(blocked);
   $("share").textContent = `${(total ? (blocked / total) * 100 : 0).toFixed(1)}%`;
   drawChart(data.series, hours);
-  const list = (id, rows, describe) =>
+  const list = (id: string, rows: Summary["devices"], describe: (name: string) => ItemOptions) =>
     fill(
       $(id),
       rows.map(({ name, hits }) =>
@@ -282,7 +296,7 @@ async function renderAnalytics() {
       ),
       "No data yet.",
     );
-  const domain = (name) => ({ media: favicon(rootDomain(name)), title: name });
+  const domain = (name: string): ItemOptions => ({ media: favicon(rootDomain(name)), title: name });
   list("top-allowed", data.allowed, domain);
   list("top-blocked", data.blocked, (name) => ({ ...domain(name), accent: "destructive" }));
   list("top-reasons", data.reasons, (reason) => ({ title: reasonName(reason) }));
@@ -290,7 +304,7 @@ async function renderAnalytics() {
   list("top-roots", data.roots, (name) => ({ ...domain(name), title: domainName(`*.${name}`) }));
 }
 
-function drawChart(series, hours) {
+function drawChart(series: Summary["series"], hours: number) {
   const daily = hours > 48;
   const size = daily ? 24 : 1;
   const now = Math.floor(Date.now() / 3_600_000);
@@ -306,14 +320,14 @@ function drawChart(series, hours) {
     point.total += row.total;
     point.blocked += row.blocked;
   }
-  areaChart($("chart"), points, {
+  areaChart($<HTMLCanvasElement>("chart"), points, {
     total: { label: "All", color: "var(--chart-2)" },
     blocked: { label: "Blocked", color: "var(--destructive)" },
   });
 }
 
 /** Dims what is on the page while new data loads. */
-async function busy(container, work) {
+async function busy<T>(container: HTMLElement, work: () => Promise<T>): Promise<T> {
   container.setAttribute("aria-busy", "true");
   try {
     return await work();
@@ -322,17 +336,17 @@ async function busy(container, work) {
   }
 }
 
-const logKey = ({ at, device, domain, blocked, reasons }) => [at, device, domain, blocked, reasons].join(" ");
+const logKey = ({ at, device, domain, blocked, reasons }: LogRow) => [at, device, domain, blocked, reasons].join(" ");
 
-function logTime({ at, hits }) {
+function logTime({ at, hits }: LogRow) {
   const count = hits > 1 ? ` · ${number(hits)}×` : "";
   return el("time", { title: new Date(at).toLocaleString() }, ago(at) + count);
 }
 
-function logItem(row) {
-  const act = (kind, label) => {
+function logItem(row: LogRow) {
+  const act = (kind: "allow" | "deny", label: string) => {
     const change = async () => {
-      await addDomain(kind, row.domain);
+      settings = await api.rules[kind]({ domain: row.domain });
       toast("success", `${row.domain} is on the ${kind}list`);
     };
     return menuItem(label, () => run(null, change));
@@ -350,70 +364,80 @@ function logItem(row) {
   return node;
 }
 
-const LOG_PAGE = 100;
 const logRows = () => $$("#log-list > .item");
+const logFilter = (): LogFilter => ({
+  search: field("logs-q").value,
+  blocked: $("logs-blocked").ariaChecked === "true" || undefined,
+  device: field("logs-device").value,
+});
 
-let logRequest = 0;
-async function fetchLogs(offset) {
-  const request = ++logRequest;
-  const query = new URLSearchParams({
-    q: $("logs-q").value,
-    status: $("logs-blocked").ariaChecked === "true" ? "blocked" : "",
-    device: $("logs-device").value,
-    offset,
-  });
-  const rows = await api("GET", `/api/logs?${query}`);
-  // Otherwise a newer request has taken over, for example with another filter.
-  return request === logRequest ? rows : null;
-}
-
-async function renderLogs(more = false) {
-  if (!more) await renderDeviceFilters();
-  const rows = await busy($("log-list"), () => fetchLogs(more ? logRows().length : 0));
-  if (!rows) return;
-  if (more) $("log-list").append(...rows.map(logItem));
-  else fill($("log-list"), rows.map(logItem), "Nothing found.");
-  $("logs-footer").hidden = rows.length < LOG_PAGE;
-  showLive();
-}
-
+/** Offset of the next page of the log. */
+let nextLogs: number | null = null;
 /** The first page follows the log. Whoever reads older queries keeps them where they are. */
-function showLive() {
-  const live = logRows().length <= LOG_PAGE;
-  const [dot, label] = $("logs-live").children;
-  dot.dataset.state = live ? "on" : "";
-  label.textContent = live ? "Live" : "Paused";
-  return live;
+let logsLive = true;
+let logRequest = 0;
+
+async function fetchLogs(offset = 0) {
+  const request = ++logRequest;
+  const page = await api.log.page({ ...logFilter(), offset });
+  // Otherwise a newer request has taken over, for example with another filter.
+  if (request !== logRequest) return null;
+  nextLogs = page.next;
+  $("logs-footer").hidden = nextLogs === null;
+  return page.rows;
+}
+
+async function renderLogs() {
+  await renderDeviceFilters();
+  const rows = await busy($("log-list"), () => fetchLogs());
+  if (!rows) return;
+  fill($("log-list"), rows.map(logItem), "Nothing found.");
+  showLive(true);
+}
+
+async function renderMoreLogs() {
+  if (nextLogs === null) return;
+  const offset = nextLogs;
+  const rows = await busy($("log-list"), () => fetchLogs(offset));
+  if (!rows) return;
+  $("log-list").append(...rows.map(logItem));
+  showLive(false);
+}
+
+function showLive(live: boolean) {
+  logsLive = live;
+  $("logs-live").querySelector<HTMLElement>(".status-dot")!.dataset.state = live ? "on" : "";
+  $("logs-live").lastElementChild!.textContent = live ? "Live" : "Paused";
 }
 
 async function followLogs() {
   const inUse = $("log-list").matches(":has([aria-expanded=true]), :focus-within, [aria-busy]");
-  if (document.hidden || $("app").hidden || $("logs").hidden || inUse || !showLive()) return;
-  const rows = await fetchLogs(0);
+  if (document.hidden || $("app").hidden || $("logs").hidden || inUse || !logsLive) return;
+  const rows = await fetchLogs();
   if (!rows) return;
   // Known rows stay, so that their icons do not flicker.
   const known = new Map(logRows().map((node) => [node.dataset.key, node]));
   const nodes = rows.map((row) => {
     const node = known.get(logKey(row));
-    node?.querySelector("time").replaceWith(logTime(row));
+    node?.querySelector("time")?.replaceWith(logTime(row));
     return node ?? logItem(row);
   });
   fill($("log-list"), nodes, "Nothing found.");
-  $("logs-footer").hidden = rows.length < LOG_PAGE;
 }
 // A failure shows as soon as somebody does something. The next round may work again.
 setInterval(() => followLogs().catch(console.warn), 5000);
 
 async function renderSettings() {
-  for (const id of ["blockMode", "upstream"]) $(id).value = settings[id];
+  field("blockMode").value = settings.blockMode;
+  field("upstream").value = settings.upstream;
 }
 
 $("tabs").addEventListener("click", (event) => {
-  const tab = event.target.closest("[role=tab]");
+  const tab = (event.target as Element).closest("[role=tab]");
   if (!tab) return;
-  const name = tab.getAttribute("aria-controls");
+  const name = tab.getAttribute("aria-controls")!;
   history.replaceState(null, "", `#${name}`);
-  void run(null, panels[name]);
+  void run(null, panels[name]!);
 });
 
 // Back from the system settings, the profile can be there or gone.
@@ -422,42 +446,40 @@ document.addEventListener("visibilitychange", () => {
 });
 
 onSubmit($("device-form"), async () => {
-  const name = $("device-name").value;
-  const { key } = await api("POST", "/api/devices", { name });
-  $("device-form").reset();
+  const name = field("device-name").value;
+  const { key } = await api.devices.add({ name });
+  $<HTMLFormElement>("device-form").reset();
   $("added-title").textContent = `${name} added`;
-  $("address").value = `${location.origin}/dns-query/${key}`;
-  $("profile").href = `/apple.mobileconfig?key=${key}`;
-  $("added").showModal();
+  field("address").value = `${location.origin}/dns-query/${key}`;
+  $<HTMLAnchorElement>("profile").href = `/apple.mobileconfig?key=${key}`;
+  dialog("added").showModal();
   await renderDevices();
 });
-const copy = async (text) => {
+const copy = async (text: string) => {
   await navigator.clipboard.writeText(text);
   toast("success", "Copied");
 };
-$("copy").onclick = () => run($("copy"), () => copy($("address").value));
-$("copy-profile").onclick = () => run($("copy-profile"), () => copy($("profile").href));
-$("close").onclick = () => $("added").close();
+$("copy").onclick = () => run($<HTMLButtonElement>("copy"), () => copy(field("address").value));
+$("copy-profile").onclick = () =>
+  run($<HTMLButtonElement>("copy-profile"), () => copy($<HTMLAnchorElement>("profile").href));
+$("close").onclick = () => dialog("added").close();
 $("added").addEventListener("close", () => {
-  $("address").value = "";
+  field("address").value = "";
   $("profile").removeAttribute("href");
 });
 
 onSubmit($("test-form"), async () => {
-  const verdict = await api("GET", `/api/test?domain=${encodeURIComponent($("test-domain").value)}`);
+  const verdict = await api.rules.test({ domain: field("test-domain").value });
   const why = verdict.rule ? `${reasonNames(verdict.reasons)}, rule ${verdict.rule}` : "on no list";
   const answer = verdict.blocked ? badge("Blocked", "destructive") : badge("Allowed", "secondary");
-  $("test-result").parentElement.hidden = false;
+  $("test-result").parentElement!.hidden = false;
   fill($("test-result"), [item({ title: verdict.domain, text: why, actions: [answer] })]);
 });
 
-for (const form of $$("form[data-add]")) {
-  const kind = form.dataset.add;
-  onSubmit(form, async () => {
-    const before = settings[kind].length;
-    await addDomain(kind, form.elements[0].value);
-    if (settings[kind].length === before) throw new Error("The domain is invalid or already on the list");
-    form.reset();
+for (const kind of ["allow", "deny"] as const) {
+  onSubmit($(`${kind}-form`), async () => {
+    settings = await api.rules[kind]({ domain: field(`${kind}-domain`).value });
+    $<HTMLFormElement>(`${kind}-form`).reset();
     await renderDomains(kind);
   });
 }
@@ -465,28 +487,28 @@ for (const form of $$("form[data-add]")) {
 $("add-list").onclick = () => openPicker(false);
 $("add-native").onclick = () => openPicker(true);
 $("picker-q").oninput = renderPicker;
-$("picker-close").onclick = () => $("picker").close();
+$("picker-close").onclick = () => dialog("picker").close();
 
 $("refresh-lists").onclick = () =>
-  run($("refresh-lists"), async () => {
-    const { updated, unchanged, failed } = await api("POST", "/api/lists/refresh");
+  run($<HTMLButtonElement>("refresh-lists"), async () => {
+    const { updated, unchanged, failed } = await api.lists.refresh();
     for (const { id, error } of failed) toast("error", `${id} is not updated`, error);
     if (!failed.length) toast("success", `${updated.length} lists changed, ${unchanged.length} did not`);
     await renderLists();
   });
 
 for (const id of ["range", "stats-device"]) $(id).onchange = () => run(null, renderAnalytics);
-onSubmit($("logs-form"), () => renderLogs());
+onSubmit($("logs-form"), renderLogs);
 $("logs-device").onchange = () => run(null, renderLogs);
 // The menu itself has already changed the check mark.
 $("logs-options").addEventListener("click", ({ target }) => {
-  if (target.closest("#logs-blocked")) void run(null, renderLogs);
+  if ((target as Element).closest("#logs-blocked")) void run(null, renderLogs);
 });
-$("logs-more").onclick = () => run($("logs-more"), () => renderLogs(true));
+$("logs-more").onclick = () => run($<HTMLButtonElement>("logs-more"), renderMoreLogs);
 onSubmit($("settings-form"), async () => {
-  await save({
-    blockMode: $("blockMode").value,
-    upstream: $("upstream").value,
+  settings = await api.settings.update({
+    blockMode: field("blockMode").value as Settings["blockMode"],
+    upstream: field("upstream").value as Settings["upstream"],
   });
   toast("success", "Saved");
 });
