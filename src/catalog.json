@@ -1,0 +1,92 @@
+[
+  {
+    "id": "hagezi-pro",
+    "bit": 1,
+    "name": "HaGeZi Multi PRO",
+    "description": "Broad protection against ads, tracking, malware and scams.",
+    "website": "https://github.com/hagezi/dns-blocklists",
+    "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro-onlydomains.txt",
+    "format": "domains",
+    "default": true
+  },
+  {
+    "id": "oisd-big",
+    "bit": 2,
+    "name": "OISD big",
+    "description": "Ads, tracking and malware, tuned to break as little as possible.",
+    "website": "https://oisd.nl",
+    "source": "https://big.oisd.nl/domainswild2",
+    "format": "domains",
+    "default": true
+  },
+  {
+    "id": "hagezi-light",
+    "bit": 4,
+    "name": "HaGeZi Multi LIGHT",
+    "description": "The small sibling of PRO: ads and tracking, very few side effects.",
+    "website": "https://github.com/hagezi/dns-blocklists",
+    "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/light-onlydomains.txt",
+    "format": "domains",
+    "default": false
+  },
+  {
+    "id": "hagezi-tif-mini",
+    "bit": 8,
+    "name": "HaGeZi Threat Intelligence mini",
+    "description": "Malware, phishing and scam sites.",
+    "website": "https://github.com/hagezi/dns-blocklists",
+    "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif.mini-onlydomains.txt",
+    "format": "domains",
+    "default": true
+  },
+  {
+    "id": "stevenblack",
+    "bit": 16,
+    "name": "StevenBlack hosts",
+    "description": "Ads and malware, merged from several hosts files.",
+    "website": "https://github.com/StevenBlack/hosts",
+    "source": "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
+    "format": "hosts",
+    "default": false
+  },
+  {
+    "id": "native-lgwebos",
+    "bit": 32,
+    "name": "HaGeZi Native LG webOS",
+    "description": "Tracking by LG TVs.",
+    "website": "https://github.com/hagezi/dns-blocklists",
+    "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.lgwebos-onlydomains.txt",
+    "format": "domains",
+    "default": false
+  },
+  {
+    "id": "native-samsung",
+    "bit": 64,
+    "name": "HaGeZi Native Samsung",
+    "description": "Tracking by Samsung phones, TVs and appliances.",
+    "website": "https://github.com/hagezi/dns-blocklists",
+    "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.samsung-onlydomains.txt",
+    "format": "domains",
+    "default": false
+  },
+  {
+    "id": "native-apple",
+    "bit": 128,
+    "name": "HaGeZi Native Apple",
+    "description": "Tracking by iPhones, iPads, Macs and Apple TVs.",
+    "website": "https://github.com/hagezi/dns-blocklists",
+    "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.apple-onlydomains.txt",
+    "format": "domains",
+    "default": false
+  },
+  {
+    "id": "native-xiaomi",
+    "bit": 256,
+    "name": "HaGeZi Native Xiaomi",
+    "description": "Tracking by Xiaomi phones and smart home devices.",
+    "website": "https://github.com/hagezi/dns-blocklists",
+    "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.xiaomi-onlydomains.txt",
+    "format": "domains",
+    "default": false
+  }
+]

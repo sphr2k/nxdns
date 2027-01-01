@@ -1,0 +1,76 @@
+/* Layout of the page only. Widgets are Basecoat's or in components.css. */
+body {
+  margin: 0;
+  font-size: 0.875rem;
+}
+main {
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 4rem;
+}
+[hidden] {
+  display: none !important;
+}
+.brand {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.brand img {
+  width: 1.5rem;
+}
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.bar > .select {
+  width: auto;
+}
+.tabs {
+  margin-top: 1rem;
+  gap: 1rem;
+}
+[role="tabpanel"],
+.dialog > div > section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: 1rem;
+}
+.muted {
+  color: var(--muted-foreground);
+}
+.name {
+  overflow-wrap: anywhere;
+}
+[aria-busy] {
+  opacity: 0.6;
+}
+
+/* Without the look that browsers give a popover. */
+.toaster {
+  top: auto;
+  overflow: visible;
+  border: 0;
+  background: none;
+}
+
+#picker > div {
+  max-width: 44rem;
+}
+#picker-list {
+  max-height: 60vh;
+  overflow-y: auto;
+}
