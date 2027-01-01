@@ -1,11 +1,11 @@
-import type { Settings, Verdict } from "./contract";
+import type { Verdict } from "./contract";
 import { decide } from "./decide";
 import { findDevice } from "./devices";
 import { blockedAnswer, cnameTargets, DNS_TYPE, parseQuery, type Query, TTL } from "./dns-message";
 import type { WorkerEnv } from "./env";
 import { text } from "./http";
 import { noteProbe } from "./probe";
-import { currentSettings, UPSTREAMS } from "./settings";
+import { currentSettings, type StoredSettings, UPSTREAMS } from "./settings";
 import { record } from "./stats";
 
 const MAX_BYTES = 4096;
@@ -38,7 +38,7 @@ async function readMessage(request: Request, url: URL): Promise<Uint8Array<Array
 
 async function resolveQuery(
   env: WorkerEnv,
-  settings: Settings,
+  settings: StoredSettings,
   message: Uint8Array<ArrayBuffer>,
   query: Query,
 ): Promise<{ response: Response; verdict: Verdict }> {

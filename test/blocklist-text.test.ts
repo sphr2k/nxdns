@@ -8,7 +8,7 @@ test("every list has its own bit", () => {
 
 test("a list of domains is cleaned, sorted and without covered subdomains", () => {
   const text = "\uFEFF# comment\r\n*.b.com\r\nA.com # why\n\nx.a.com\ny.x.a.com\nnot a domain\n1.2.3.4\nba.com\nb.com";
-  expect(parseList(text, "domains")).toEqual(["a.com", "b.com", "ba.com"]);
+  expect(parseList(text)).toEqual(["a.com", "b.com", "ba.com"]);
 });
 
 test("a hosts file", () => {
@@ -20,7 +20,12 @@ test("a hosts file", () => {
 0.0.0.0 ads.com # comment
 127.0.0.1\ttracker.net
 plain.com`;
-  expect(parseList(text, "hosts")).toEqual(["ads.com", "tracker.net"]);
+  expect(parseList(text)).toEqual(["ads.com", "plain.com", "tracker.net"]);
+});
+
+test("an adblock list", () => {
+  const text = "! Title: ads\n[Adblock Plus]\n||ads.com^\n||*.b.com^\n@@||good.com^\n||c.com^$third-party\n##.banner";
+  expect(parseList(text)).toEqual(["ads.com", "b.com"]);
 });
 
 test("merging adds the bits of equal domains", () => {

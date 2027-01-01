@@ -14,16 +14,21 @@ function* linesOf(text: string): Generator<string, undefined> {
   }
 }
 
-const HOSTS_RE = /^(?:0\.0\.0\.0|127\.0\.0\.1)\s+(\S+)$/;
 const LOCAL_RE = /\.local(?:host|domain)?$/;
 
+/** The domain in `a.com`, `*.a.com`, `0.0.0.0 a.com` or `||a.com^`, the usual formats of lists. */
+const unwrap = (entry: string) =>
+  entry
+    .replace(/^(?:0\.0\.0\.0|127\.0\.0\.1)\s+/, "")
+    .replace(/^\|\|(.+)\^$/, "$1")
+    .replace(/^\*\./, "");
+
 /** The domains of a downloaded list, sorted, without those that a parent in the same list covers. */
-export function parseList(text: string, format: string): string[] {
+export function parseList(text: string): string[] {
   const domains = new Set<string>();
   for (const line of linesOf(text)) {
-    const entry = line.replace(/#.*/, "").trim().toLowerCase();
-    const domain = format === "hosts" ? HOSTS_RE.exec(entry)?.[1] : entry.replace(/^\*\./, "");
-    if (domain && isDomain(domain) && !LOCAL_RE.test(domain)) domains.add(domain);
+    const domain = unwrap(line.replace(/#.*/, "").trim().toLowerCase());
+    if (isDomain(domain) && !LOCAL_RE.test(domain)) domains.add(domain);
   }
   const isCovered = (domain: string) =>
     withParents(domain)

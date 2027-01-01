@@ -40,6 +40,8 @@ const list = z.object({
   name: z.string(),
   description: z.string(),
   website: z.string(),
+  /** Added by address, and not in the catalog. */
+  own: z.boolean(),
   /** Null until the first download. */
   meta: listMeta.nullable(),
 });
@@ -111,6 +113,17 @@ export const contract = {
     /** The first time, the Worker downloads the list before it answers. */
     enable: ofList,
     disable: ofList,
+    /** Adds a list from any address. It counts until it is removed. */
+    add: withDownload
+      .errors({
+        INVALID_NAME: { message: "Use a name with letters or digits, up to 64 characters" },
+        INVALID_ADDRESS: { message: "Use an address that starts with https://" },
+        NAME_TAKEN: { message: "There is already a list with this name" },
+        TOO_MANY_LISTS: { message: "There is no room for another list" },
+      })
+      .input(z.object({ name: z.string(), address: z.string() }))
+      .output(settings),
+    remove: withDownload.input(z.object({ id: z.string() })).output(settings),
     refresh: oc.output(
       z.object({
         updated: z.array(z.string()),
