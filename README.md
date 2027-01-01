@@ -4,7 +4,7 @@ A private DNS over HTTPS resolver with blocklists, for the devices of one person
 
 ## How it works
 
-**Devices.** The dashboard creates a device and shows its address, `/dns-query/<key>`, once. Only a hash of the key is stored. Apple devices install a profile from `/apple.mobileconfig?key=<key>`, which applies to the whole system. Removing the device turns its key off.
+**Devices.** The dashboard creates a device and shows its address, `/dns-query/<key>`. Apple devices install a profile from `/apple.mobileconfig?key=<key>`, which applies to the whole system. Removing the device turns its key off.
 
 **Decision.** A rule matches its domain and all subdomains. The allowlist comes first, then the denylist, then the blocklists. Names that are not blocked go to the chosen upstream: Cloudflare, Google, Quad9 or AdGuard without its filter.
 
@@ -24,14 +24,14 @@ A private DNS over HTTPS resolver with blocklists, for the devices of one person
 
 `cloudflare.config.ts` declares them:
 
-| Binding         | For                                                                                    |
-| --------------- | -------------------------------------------------------------------------------------- |
-| `STORE`         | KV: settings, hashes of the device keys, lists, the merged blocklist, connection tests |
-| `QUERIES`       | Analytics Engine dataset that the log is written to                                    |
-| `ANALYTICS`     | SQL access to that dataset, for the log and the statistics                             |
-| `ASSETS`        | the dashboard                                                                          |
-| `ACCESS_ISSUER` | URL of the Cloudflare Access team, `https://<team>.cloudflareaccess.com`               |
-| `ACCESS_AUD`    | audience of the Access application                                                     |
+| Binding         | For                                                                      |
+| --------------- | ------------------------------------------------------------------------ |
+| `STORE`         | KV: settings, device keys, lists, the merged blocklist, connection tests |
+| `QUERIES`       | Analytics Engine dataset that the log is written to                      |
+| `ANALYTICS`     | SQL access to that dataset, for the log and the statistics               |
+| `ASSETS`        | the dashboard                                                            |
+| `ACCESS_ISSUER` | URL of the Cloudflare Access team, `https://<team>.cloudflareaccess.com` |
+| `ACCESS_AUD`    | audience of the Access application                                       |
 
 The Worker also needs a daily cron trigger, which updates the lists. Invocation logs have to stay off, because the path of a query contains the key of a device.
 

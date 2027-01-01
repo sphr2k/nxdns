@@ -83,15 +83,28 @@ test("devices, and the lists that the first one needs", async () => {
     code: "DOWNLOAD_FAILED",
     message: "HaGeZi Multi PRO could not be downloaded: HTTP 404",
   });
-  expect(await worker.api.devices.names()).toEqual([]);
+  expect(await worker.api.devices.all()).toEqual([]);
   serveLists(worker);
-  expect(await addDevice(worker)).toMatch(/^\w{6}$/);
+  const key = await addDevice(worker);
+  expect(key).toMatch(/^\w{6}$/);
   expect(await worker.env.STORE.get("blocklist:11")).toContain("ads.com\t3\n");
   await expect(worker.api.devices.add({ name: "phone" })).rejects.toMatchObject({ code: "NAME_TAKEN" });
   await expect(worker.api.devices.add({ name: "Not valid" })).rejects.toMatchObject({ code: "INVALID_NAME" });
-  expect(await worker.api.devices.names()).toEqual(["phone"]);
+  expect(await worker.api.devices.all()).toEqual([{ name: "phone", key }]);
   await worker.api.devices.remove({ name: "phone" });
-  expect(await worker.api.devices.names()).toEqual([]);
+  expect(await worker.api.devices.all()).toEqual([]);
+});
+
+test("a stored hash becomes the key that the device sends", async () => {
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("Abc123"))).toHex();
+  await worker.env.STORE.put("devices", JSON.stringify({ mac: "Xyz789", phone: hash }));
+  expect((await worker.call("/apple.mobileconfig?key=wrong")).status).toBe(403);
+  expect((await worker.call("/apple.mobileconfig?key=Abc123")).status).toBe(200);
+  const devices = [
+    { name: "mac", key: "Xyz789" },
+    { name: "phone", key: "Abc123" },
+  ];
+  await vi.waitFor(async () => expect(await worker.api.devices.all()).toEqual(devices));
 });
 
 test("the test of a domain", async () => {
