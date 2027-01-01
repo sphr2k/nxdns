@@ -13,7 +13,6 @@ Parts that other Workers can use too. The Worker imports from here, and nothing 
 ```tsx
 startApp({
   name: "nxdns",
-  icon: "/icon.svg",
   sections: [
     { path: "/devices", label: "Devices", icon: DeviceAll, page: DevicesPage },
     { path: "/logs", label: "Logs", icon: ListBulleted, page: LogsPage, isWide: true },

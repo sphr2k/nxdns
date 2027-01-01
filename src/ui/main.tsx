@@ -14,7 +14,6 @@ import { SettingsPage } from "./pages/settings";
 
 startApp({
   name: "nxdns",
-  icon: "/icon.svg",
   sections: [
     { path: "/devices", label: "Devices", icon: DeviceAll, page: DevicesPage },
     { path: "/blocklists", label: "Blocklists", icon: Filters, page: BlocklistsPage },
