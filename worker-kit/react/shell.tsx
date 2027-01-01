@@ -29,7 +29,7 @@ export function PageAction({ children }: { children: ReactNode }) {
 
 /** The frame around every page. On a phone, a menu takes the place of the sidebar. */
 export function Shell({ app }: { app: App }) {
-  const { name, icon, sections, settings, signIn } = app;
+  const { name, sections, settings, signIn } = app;
   const router = useRouter();
   const path = useRouterState({ select: ({ location }) => location.pathname });
   const section = sections.find((section) => section.path === path);
@@ -67,8 +67,8 @@ export function Shell({ app }: { app: App }) {
             zIndex: 1,
             display: "flex",
             alignItems: "center",
-            gap: { default: 8, md: 12 },
-            paddingX: { default: 12, md: 16 },
+            gap: 8,
+            paddingX: { default: 12, md: 20 },
             paddingY: 12,
             backgroundColor: "layer-1",
           })}
@@ -88,7 +88,6 @@ export function Shell({ app }: { app: App }) {
               </Menu>
             </MenuTrigger>
           </div>
-          <img src={icon} alt="" className={style({ size: 24 })} />
           <strong className={style({ font: "heading-sm", flexGrow: 1 })}>{name}</strong>
           <UserMenu signIn={signIn} hasSettings={Boolean(settings)} />
         </header>

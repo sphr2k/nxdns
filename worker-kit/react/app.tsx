@@ -22,8 +22,6 @@ export interface Section {
 /** What an application has. How that looks, on a phone too, is up to the shell. */
 export interface App {
   name: string;
-  /** Address of the picture next to the name. */
-  icon: string;
   /** The first one is the start page. */
   sections: [Section, ...Section[]];
   /** Opens from the user menu. */
