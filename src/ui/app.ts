@@ -13,7 +13,7 @@ import {
 } from "./components";
 import "./styles.css";
 import { createClient } from "../client";
-import type { List, LogRow, Settings, Summary } from "../contract";
+import type { Device, List, LogRow, Settings, Summary } from "../contract";
 import { rootDomain } from "../root-domain";
 import { createLiveLog, keyOf } from "./live-log";
 
@@ -151,12 +151,25 @@ showConnection("", "Checking the connection…", "");
 
 async function renderDevices() {
   void renderConnection();
-  const names = await api.devices.names();
+  const devices = await api.devices.all();
   fill(
     $("device-list"),
-    names.map((name) => item({ title: name, actions: [button("Remove", () => removeDevice(name))] })),
+    devices.map((device) =>
+      item({
+        title: device.name,
+        actions: [button("Set up", () => showSetup(device)), button("Remove", () => removeDevice(device.name))],
+      }),
+    ),
     "No devices yet.",
   );
+}
+
+/** The address and the profile of a device. */
+function showSetup({ name, key }: Device) {
+  $("added-title").textContent = `Set up ${name}`;
+  field("address").value = `${location.origin}/dns-query/${key}`;
+  $<HTMLAnchorElement>("profile").href = `/apple.mobileconfig?key=${key}`;
+  dialog("added").showModal();
 }
 
 async function removeDevice(name: string) {
@@ -258,7 +271,7 @@ const reasonNames = (reasons: string[]) => reasons.map(reasonName).join(", ");
 
 /** Fills the device filters and keeps what is selected. */
 async function renderDeviceFilters() {
-  const names = await api.devices.names();
+  const names = (await api.devices.all()).map(({ name }) => name);
   for (const select of $$<HTMLSelectElement>("[data-devices]")) {
     const { value } = select;
     select.replaceChildren(new Option("All devices", ""), ...names.map((name) => new Option(name, name)));
@@ -415,12 +428,9 @@ document.addEventListener("visibilitychange", () => {
 
 onSubmit($("device-form"), async () => {
   const name = field("device-name").value;
-  const { key } = await api.devices.add({ name });
+  const device = await api.devices.add({ name });
   $<HTMLFormElement>("device-form").reset();
-  $("added-title").textContent = `${name} added`;
-  field("address").value = `${location.origin}/dns-query/${key}`;
-  $<HTMLAnchorElement>("profile").href = `/apple.mobileconfig?key=${key}`;
-  dialog("added").showModal();
+  showSetup(device);
   await renderDevices();
 });
 const copy = async (text: string) => {

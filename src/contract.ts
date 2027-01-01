@@ -45,6 +45,13 @@ const list = z.object({
 });
 export type List = z.infer<typeof list>;
 
+const device = z.object({
+  name: z.string(),
+  /** The last part of its address. */
+  key: z.string(),
+});
+export type Device = z.infer<typeof device>;
+
 const hits = z.array(z.object({ name: z.string(), hits: z.number() }));
 const counts = { total: z.number(), blocked: z.number() };
 const summary = z.object({
@@ -113,15 +120,14 @@ export const contract = {
     ),
   },
   devices: {
-    names: oc.output(z.array(z.string())),
-    /** Returns the key of the new device. It cannot be read again. */
+    all: oc.output(z.array(device)),
     add: withDownload
       .errors({
         INVALID_NAME: { message: "Use up to 32 lowercase letters, digits and hyphens" },
         NAME_TAKEN: { message: "There is already a device with this name" },
       })
       .input(z.object({ name: z.string() }))
-      .output(z.object({ key: z.string() })),
+      .output(device),
     remove: oc.input(z.object({ name: z.string() })),
     /** The device that has looked up `<id>.nxdns.test` in the last minute. */
     probe: oc.input(z.object({ id: z.uuid() })).output(z.object({ device: z.string().nullable() })),

@@ -1,7 +1,9 @@
+import { waitUntil } from "cloudflare:workers";
 import { Cached } from "./cached";
+import type { Device } from "./contract";
 import type { WorkerEnv } from "./env";
 
-/** SHA-256 of the key by device name. The key itself is shown once and not stored. */
+/** Key by device name. A key only lets a device ask, so the dashboard may show it again. */
 type Devices = Record<string, string>;
 
 const STORE_KEY = "devices";
@@ -22,18 +24,27 @@ const devices = new Cached(read, 15_000);
 
 export const clearDeviceCache = () => devices.clear();
 
-async function hash(key: string): Promise<string> {
-  return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key))).toHex();
-}
-
 /** Name of the device with this key. */
 export async function findDevice(env: WorkerEnv, key: string): Promise<string | undefined> {
-  const wanted = await hash(key);
-  return Object.entries(await devices.get(env)).find(([, known]) => known === wanted)?.[0];
+  const entries = Object.entries(await devices.get(env));
+  const name = entries.find(([, known]) => known === key)?.[0];
+  return name ?? learnKey(env, key, entries);
 }
 
-export async function listDevices(env: WorkerEnv): Promise<string[]> {
-  return Object.keys(await read(env)).sort();
+/** Only for this release: replaces the hash that earlier ones have stored with the key that the device sends. */
+async function learnKey(env: WorkerEnv, key: string, entries: [string, string][]): Promise<string | undefined> {
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key))).toHex();
+  const name = entries.find(([, known]) => known === hash)?.[0];
+  if (name) {
+    const learn = async () => save(env, { ...(await read(env)), [name]: key });
+    waitUntil(learn().catch((error: unknown) => console.error("Key", error)));
+  }
+  return name;
+}
+
+export async function listDevices(env: WorkerEnv): Promise<Device[]> {
+  const entries = Object.entries(await read(env)).map(([name, key]) => ({ name, key }));
+  return entries.sort((a, b) => (a.name < b.name ? -1 : 1));
 }
 
 /** Returns the key of the new device, or null if the name is taken. */
@@ -41,7 +52,7 @@ export async function addDevice(env: WorkerEnv, name: string): Promise<string | 
   const current = await read(env);
   if (Object.hasOwn(current, name)) return null;
   const key = createKey();
-  await save(env, { ...current, [name]: await hash(key) });
+  await save(env, { ...current, [name]: key });
   return key;
 }
 

@@ -65,13 +65,13 @@ const router = os.router({
     refresh: os.lists.refresh.handler(({ context }) => refreshLists(context.env)),
   },
   devices: {
-    names: os.devices.names.handler(({ context }) => listDevices(context.env)),
+    all: os.devices.all.handler(({ context }) => listDevices(context.env)),
     add: os.devices.add.handler(async ({ context: { env }, input: { name }, errors }) => {
       if (!isDeviceName(name)) throw errors.INVALID_NAME();
       await withDownload(prepareBlocklist(env), errors.DOWNLOAD_FAILED);
       const key = await addDevice(env, name);
       if (!key) throw errors.NAME_TAKEN();
-      return { key };
+      return { name, key };
     }),
     remove: os.devices.remove.handler(({ context, input }) => removeDevice(context.env, input.name)),
     probe: os.devices.probe.handler(async ({ context, input }) => ({ device: await findProbe(context.env, input.id) })),
