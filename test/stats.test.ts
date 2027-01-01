@@ -11,7 +11,7 @@ async function startWithRows(rows: (query: string) => Record<string, string | nu
   const queries: Query[] = [];
   const query = async (query: Query) => (queries.push(query), { data: rows(query.query) });
   const { api } = await startWorker({ ANALYTICS: { query } } as object);
-  return { log: api.log, queries };
+  return { log: api.history, queries };
 }
 
 test("a summary", async () => {

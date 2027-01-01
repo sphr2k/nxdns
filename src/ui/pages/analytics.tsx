@@ -21,7 +21,7 @@ export default function AnalyticsPage() {
   // The old numbers stay until the new ones are there.
   const loaded = useDeferredValue(filter);
   const { data } = useSuspenseQuery(
-    api.log.summary.queryOptions({
+    api.history.summary.queryOptions({
       input: { hours: loaded.hours, device: loaded.device || undefined },
       // These queries are the expensive ones.
       staleTime: 60_000,

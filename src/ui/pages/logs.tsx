@@ -25,7 +25,7 @@ export function LogsPage() {
   const names = useReasonNames();
 
   const { data, hasNextPage, isFetchingNextPage, fetchNextPage, refetch, isRefetching } = useSuspenseInfiniteQuery(
-    api.log.page.infiniteOptions({
+    api.history.page.infiniteOptions({
       input: (offset: number) => ({ ...loaded, blocked: loaded.blocked || undefined, offset }),
       initialPageParam: 0,
       getNextPageParam: ({ next }) => next,
