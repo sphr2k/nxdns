@@ -25,7 +25,7 @@
 .dns small {
   display: block;
 }
-.dns a {
+.dns a:not([class]) {
   color: inherit;
   text-underline-offset: 3px;
 }

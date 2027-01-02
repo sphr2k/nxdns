@@ -1,18 +1,20 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
-import { Badge } from "@astryxdesign/core/Badge";
+import { CodeBlock } from "@astryxdesign/core/CodeBlock";
+import { Collapsible, CollapsibleGroup } from "@astryxdesign/core/Collapsible";
+import { HStack } from "@astryxdesign/core/HStack";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { PageHeader } from "@sphr2k/app-kit/react";
+import type { Device } from "../../contract";
 import { api } from "../api";
 import { Confirm } from "../components";
 export function DevicesPage() {
   const devices = useSuspenseQuery(api.devices.all.queryOptions());
   const probe = useQuery({ queryKey: ["connection"], queryFn: findConnection, retry: false });
   const [name, set] = useState(""),
-    [selected, show] = useState(""),
-    [notice, notify] = useState("");
+    [selected, show] = useState("");
   const refresh = async () => {
     await Promise.all([devices.refetch(), probe.refetch()]);
   };
@@ -27,14 +29,6 @@ export function DevicesPage() {
     }),
   );
   const remove = useMutation(api.devices.remove.mutationOptions({ onSuccess: refresh }));
-  async function copy(value: string) {
-    try {
-      await navigator.clipboard.writeText(value);
-      notify("Copied");
-    } catch {
-      notify("Clipboard unavailable. Select the address to copy it.");
-    }
-  }
   return (
     <>
       <PageHeader title="Devices" meta={data.length} />
@@ -68,48 +62,48 @@ export function DevicesPage() {
         <TextInput label="New device" value={name} onChange={set} placeholder="e.g. home-router" />
         <Button label="Add device" type="submit" isLoading={add.isPending} isDisabled={!name.trim()} />
       </form>
-      {data.map((d) => {
-        const url = location.origin + "/dns-query/" + d.key,
-          profile = "/apple.mobileconfig?key=" + encodeURIComponent(d.key);
-        return (
-          <Card key={d.name} padding={4}>
-            <div className="line">
-              <strong>{d.name}</strong>
-              {probe.data === d.name && <Badge label="Connected" variant="success" />}
-              <div className="tools">
-                <Button
-                  variant="secondary"
-                  label={selected === d.name ? "Close" : "Set up"}
-                  onClick={() => {
-                    notify("");
-                    show(selected === d.name ? "" : d.name);
-                  }}
-                />
+      <Card padding={4}>
+        {!data.length && <p>No devices yet.</p>}
+        <CollapsibleGroup
+          type="single"
+          hasDividers
+          density="spacious"
+          value={selected}
+          onChange={(open) => show(String(open))}
+        >
+          {data.map((d) => (
+            <Collapsible key={d.name} value={d.name} trigger={<strong>{d.name}</strong>}>
+              <Setup device={d}>
                 <Confirm title={"Remove " + d.name + "?"} run={() => remove.mutate({ name: d.name })}>
                   Remove the profile from this device first. Its DNS address will stop working.
                 </Confirm>
-              </div>
-            </div>
-            {selected === d.name && (
-              <div className="flow">
-                <p>Keep this address private. New devices may take a minute to connect.</p>
-                <TextInput label="DNS over HTTPS" value={url} isReadOnly />
-                <div className="tools">
-                  <Button label="Copy address" onClick={() => void copy(url)} />
-                  <Button
-                    label="Copy profile link"
-                    variant="secondary"
-                    onClick={() => void copy(location.origin + profile)}
-                  />
-                  <a href={profile}>Install Apple profile</a>
-                </div>
-                <span role="status">{notice}</span>
-              </div>
-            )}
-          </Card>
-        );
-      })}
+              </Setup>
+            </Collapsible>
+          ))}
+        </CollapsibleGroup>
+      </Card>
     </>
+  );
+}
+/** The address and the profile of a device. */
+function Setup({ device, children }: { device: Device; children: ReactNode }) {
+  const profile = "/apple.mobileconfig?key=" + encodeURIComponent(device.key);
+  const [label, set] = useState("Copy profile link");
+  const copy = () =>
+    navigator.clipboard.writeText(location.origin + profile).then(
+      () => set("Copied"),
+      () => set("Clipboard unavailable"),
+    );
+  return (
+    <div className="flow">
+      <p>Keep this address private. New devices may take a minute to connect.</p>
+      <CodeBlock title="DNS over HTTPS" code={location.origin + "/dns-query/" + device.key} width="100%" isWrapped />
+      <HStack gap={2} wrap="wrap">
+        <Button variant="primary" label="Install Apple profile" href={profile} />
+        <Button variant="secondary" label={label} onClick={() => void copy()} />
+        {children}
+      </HStack>
+    </div>
   );
 }
 async function findConnection(): Promise<string | null> {
