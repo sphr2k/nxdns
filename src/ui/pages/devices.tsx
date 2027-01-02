@@ -35,7 +35,7 @@ export function DevicesPage() {
     <>
       <PageHeader title="Devices" meta={data.length} />
       <Card padding={5}>
-        <HStack wrap="wrap" align="center" justify="between" gap={3} className="line">
+        <HStack wrap="wrap" align="center" justify="between" gap={3}>
           <div>
             <Text as="div" display="block" color="secondary">
               This browser
@@ -56,18 +56,35 @@ export function DevicesPage() {
           />
         </HStack>
       </Card>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          add.mutate({ name });
-        }}
-      >
-        <HStack wrap="wrap" align="end" gap={3}>
-          <TextInput label="New device" value={name} onChange={set} placeholder="e.g. home-router" />
-          <Button label="Add device" type="submit" isLoading={add.isPending} isDisabled={!name.trim()} />
-        </HStack>
-      </form>
-      <Card padding={4}>
+      <Card padding={5}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (name.trim() && !add.isPending) add.mutate({ name: name.trim() });
+          }}
+        >
+          <HStack wrap="wrap" align="end" gap={3}>
+            <div className="grow">
+              <TextInput
+                width="100%"
+                isDisabled={add.isPending}
+                label="Device name"
+                value={name}
+                onChange={set}
+                placeholder="e.g. home-router"
+              />
+            </div>
+            <Button
+              variant="primary"
+              label="Add device"
+              type="submit"
+              isLoading={add.isPending}
+              isDisabled={!name.trim()}
+            />
+          </HStack>
+        </form>
+      </Card>
+      <Card padding={5}>
         {!data.length && (
           <Text as="div" display="block" color="secondary">
             No devices yet.

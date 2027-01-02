@@ -89,17 +89,17 @@ export default function Analytics() {
           ))}
         </Collapsible>
       </Card>
-      <Grid columns={narrow ? 1 : 2} gap={5}>
+      <div className="rankings">
         {(
           [
             ["Blocked domains", "blocked"],
             ["Resolved domains", "allowed"],
+            ["Root domains", "roots"],
             ["Devices", "devices"],
             ["Reasons for blocking", "reasons"],
-            ["Root domains", "roots"],
           ] as const
         ).map(([title, k]) => (
-          <Card key={k} padding={5}>
+          <Card key={k} padding={5} className="ranking">
             <Heading level={2}>{title}</Heading>
             {!data[k].length && (
               <Text as="div" display="block" color="secondary">
@@ -121,7 +121,7 @@ export default function Analytics() {
             ))}
           </Card>
         ))}
-      </Grid>
+      </div>
     </>
   );
 }

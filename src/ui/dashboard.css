@@ -14,6 +14,10 @@
 .dns .line:last-child {
   border: 0;
 }
+.dns .list-copy {
+  flex: 1 1 0;
+  min-width: 0;
+}
 .dns .grow {
   flex: 1 1 270px;
   min-width: 0;
@@ -77,9 +81,17 @@
 }
 .dns.form-page {
   width: 100%;
-  max-width: 680px;
+  max-width: 800px;
 }
 .device-name {
   padding-block: 8px;
   font-weight: 600;
+}
+.rankings {
+  columns: 2 330px;
+  column-gap: 20px;
+}
+.ranking {
+  break-inside: avoid;
+  margin-bottom: 20px;
 }

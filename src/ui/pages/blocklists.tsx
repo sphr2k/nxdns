@@ -50,7 +50,7 @@ export function BlocklistsPage() {
               isDisabled={busy}
               onClick={() => refresh.mutate(undefined)}
             />
-            <Button label="Add list" onClick={() => show(true)} />
+            <Button variant="primary" label="Add list" onClick={() => show(true)} />
           </HStack>
         }
       />
@@ -84,8 +84,8 @@ export function BlocklistsPage() {
               {rows.map((l) => {
                 const checked = enabled.includes(l.id);
                 return (
-                  <HStack wrap="wrap" align="center" justify="between" gap={3} className="line" key={l.id}>
-                    <div className="grow">
+                  <HStack align="center" justify="between" gap={3} className="line" key={l.id}>
+                    <div className="list-copy">
                       <strong>
                         {l.website.startsWith("https://") ? (
                           <a href={l.website} target="_blank" rel="noreferrer">

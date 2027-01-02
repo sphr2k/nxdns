@@ -54,3 +54,9 @@ mise run deploy  # brings the working copy live without a release
 The next release replaces what `mise run deploy` has brought live. Merges to `main` are released by [sphr2k/ci](https://github.com/sphr2k/ci).
 
 Run `bunx cf build` then `CHROME=/path/to/chromium node scripts/dashboard.mjs` to check desktop and mobile layouts against fixtures. No production service is contacted.
+
+## Dashboard review
+
+Follow the [app-kit design guide](https://github.com/sphr2k/app-kit/blob/63d69887d1e5e730b11f1dcfd1b024b4f4367631/DESIGN.md). Use Allow and Block for domain actions throughout the dashboard.
+
+After installing dependencies, run `bunx cf build` and `CHROME=/path/to/chromium SCREENSHOTS=/tmp/nxdns-review node scripts/dashboard.mjs`. Compare the six routes at 390, 768 and 1440 px in both themes. The browser test uses local RPC fixtures and does not change resolver settings.
