@@ -1,3 +1,5 @@
+import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { GlobeAltIcon } from "@heroicons/react/24/outline";
 import { useState, type ReactNode } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Selector } from "@astryxdesign/core/Selector";
@@ -6,24 +8,40 @@ import { Button } from "@astryxdesign/core/Button";
 import { api } from "./api";
 import { rootDomain } from "../root-domain";
 import { isDarkImage } from "./icon-tone";
-export function Domain({ name }: { name: string }) {
+function SiteIcon({ domain }: { domain: string }) {
+  const [loaded, setLoaded] = useState(false);
   return (
-    <span className="host">
+    <span className="site-icon" aria-hidden="true">
+      {!loaded && <GlobeAltIcon width={18} />}
       <img
         alt=""
         width="18"
         height="18"
         loading="lazy"
-        src={"/api/icon?domain=" + encodeURIComponent(rootDomain(name))}
+        style={{ visibility: loaded ? "visible" : "hidden" }}
+        src={"/api/icon?domain=" + encodeURIComponent(domain)}
         onLoad={(e) => {
           if (isDarkImage(e.currentTarget)) e.currentTarget.style.background = "white";
-        }}
-        onError={(e) => {
-          e.currentTarget.hidden = true;
+          setLoaded(true);
         }}
       />
-      {name}
     </span>
+  );
+}
+
+export function Domain({ name }: { name: string }) {
+  const root = rootDomain(name);
+  const prefix = name.slice(0, -root.length);
+  return (
+    <HStack align="start" gap={2} className="host">
+      <SiteIcon key={root} domain={root} />
+      <span className="host-name">
+        {prefix.match(/[^.]*\./g)?.map((label, i) => (
+          <span key={i}>{label}</span>
+        ))}
+        <span>{root}</span>
+      </span>
+    </HStack>
   );
 }
 export function Devices({ value, onChange }: { value: string; onChange: (s: string) => void }) {
@@ -44,9 +62,9 @@ export function Confirm({ title, children, run }: { title: string; children: Rea
       <Button label="Remove" variant="ghost" onClick={() => set(true)} />
       <Dialog padding={5} width={440} isOpen={open} onOpenChange={set}>
         <DialogHeader title={title} onOpenChange={set} />
-        <div className="flow">
+        <VStack gap={5}>
           {children}
-          <div className="tools">
+          <HStack wrap="wrap" align="end" gap={3}>
             <Button variant="secondary" label="Cancel" onClick={() => set(false)} />
             <Button
               variant="destructive"
@@ -56,8 +74,8 @@ export function Confirm({ title, children, run }: { title: string; children: Rea
                 run();
               }}
             />
-          </div>
-        </div>
+          </HStack>
+        </VStack>
       </Dialog>
     </>
   );

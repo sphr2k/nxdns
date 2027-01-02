@@ -1,3 +1,5 @@
+import { Text } from "@astryxdesign/core/Text";
+import { HStack } from "@astryxdesign/core/Stack";
 import { useState } from "react";
 import { useSuspenseQuery, useMutation } from "@tanstack/react-query";
 import { PageHeader } from "@sphr2k/app-kit/react";
@@ -20,51 +22,56 @@ export function DomainsPage({ kind }: { kind: "allow" | "deny" }) {
       <PageHeader title={kind === "allow" ? "Allowlist" : "Denylist"} meta={entries.length} />
       <Card padding={5}>
         <form
-          className="tools"
           onSubmit={(e) => {
             e.preventDefault();
             test.mutate({ domain });
           }}
         >
-          <TextInput
-            label="Domain"
-            value={domain}
-            onChange={(v) => {
-              set(v);
-              test.reset();
-            }}
-            placeholder="example.org"
-          />
-          <Button type="submit" variant="secondary" label="Check" isDisabled={!domain} isLoading={test.isPending} />
-          <Button
-            label={kind === "allow" ? "Allow domain" : "Block domain"}
-            isDisabled={!domain}
-            isLoading={add.isPending}
-            onClick={() =>
-              add.mutate(
-                { domain },
-                {
-                  onSuccess: () => {
-                    set("");
-                    test.reset();
+          <HStack wrap="wrap" align="end" gap={3}>
+            <TextInput
+              label="Domain"
+              value={domain}
+              onChange={(v) => {
+                set(v);
+                test.reset();
+              }}
+              placeholder="example.org"
+            />
+            <Button type="submit" variant="secondary" label="Check" isDisabled={!domain} isLoading={test.isPending} />
+            <Button
+              label={kind === "allow" ? "Allow domain" : "Block domain"}
+              isDisabled={!domain}
+              isLoading={add.isPending}
+              onClick={() =>
+                add.mutate(
+                  { domain },
+                  {
+                    onSuccess: () => {
+                      set("");
+                      test.reset();
+                    },
                   },
-                },
-              )
-            }
-          />
+                )
+              }
+            />
+          </HStack>
         </form>
         {result && (
-          <div className="line" role="status">
+          <HStack wrap="wrap" align="center" justify="between" gap={3} className="line" role="status">
             <Domain name={result.domain} />
             <Badge label={result.blocked ? "Blocked" : "Allowed"} variant={result.blocked ? "error" : "success"} />
             {result.rule} {names(result.reasons)}
-          </div>
+          </HStack>
         )}
       </Card>
       <Card padding={5}>
-        {entries.length === 0 && <p>No custom rules yet.</p>}
+        {entries.length === 0 && (
+          <Text as="div" display="block" color="secondary">
+            No custom rules yet.
+          </Text>
+        )}
         {entries.map((d) => (
-          <div className="line" key={d}>
+          <HStack wrap="wrap" align="center" justify="between" gap={3} className="line" key={d}>
             <Domain name={d} />
             <Button
               label="Remove"
@@ -72,7 +79,7 @@ export function DomainsPage({ kind }: { kind: "allow" | "deny" }) {
               isDisabled={remove.isPending}
               onClick={() => remove.mutate({ domain: d }, { onSuccess: () => test.reset() })}
             />
-          </div>
+          </HStack>
         ))}
       </Card>
     </>

@@ -6,7 +6,10 @@ const hits = [
   { name: "images.example.org", hits: 219 },
 ];
 const fixtures = {
-  "devices/all": [{ name: "macbook", key: "test-key" }],
+  "devices/all": [
+    { name: "macbook", key: "test-key" },
+    { name: "iphone", key: "test-key-2" },
+  ],
   "devices/probe": { device: "macbook" },
   "lists/all": [
     { name: "Example filter", id: "demo", description: "Tracking protection", website: "", own: false, meta: null },
@@ -33,6 +36,15 @@ const fixtures = {
   "history/page": {
     rows: [
       { domain: "ads.example.org", device: "macbook", at: Date.now(), blocked: true, hits: 23, reasons: ["demo"] },
+      { domain: "www.example.org", device: "iphone", at: Date.now(), blocked: false, hits: 1, reasons: [] },
+      {
+        domain: "sync-alb-152764135.us-west-2.elb.example.org",
+        device: "macbook",
+        at: Date.now() - 6e5,
+        blocked: false,
+        hits: 2,
+        reasons: ["allowlist"],
+      },
     ],
     next: null,
   },
@@ -57,7 +69,7 @@ for (const colorScheme of ["light", "dark"])
     for (const [path, label] of Object.entries({
       analytics: "Queries",
       logs: "ads.example.org",
-      devices: "Set up",
+      devices: "iphone",
       blocklists: "Example filter",
       allowlist: "docs.example.org",
       denylist: "ads.example.org",
@@ -67,8 +79,10 @@ for (const colorScheme of ["light", "dark"])
       try {
         await p.getByText(label, { exact: true }).first().waitFor({ timeout: 2600 });
         if (path === "devices") {
-          await p.getByText("Set up").click();
-          await p.getByText("Copy address").waitFor({ timeout: 1400 });
+          if (process.env.SCREENSHOTS)
+            await p.screenshot({ path: process.env.SCREENSHOTS + "/list" + width + colorScheme + ".png" });
+          await p.getByRole("button", { name: "iphone" }).click();
+          await p.getByRole("link", { name: "Install Apple profile" }).waitFor({ timeout: 1400 });
         }
         if (path === "blocklists") {
           await p.getByText("Add list", { exact: true }).first().click();

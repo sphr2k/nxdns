@@ -1,105 +1,97 @@
-import { useState, useEffect, useRef } from "react";
+import { Collapsible } from "@astryxdesign/core/Collapsible";
+import { useMediaQuery } from "@astryxdesign/core/hooks";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Text, Heading } from "@astryxdesign/core/Text";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { useState } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Chart } from "chart.js/auto";
+import { Chart, ChartAxis, ChartGrid, area, compactNumber, fullNumber } from "@astryxdesign/charts";
+import "@astryxdesign/charts/charts.css";
 import { Card } from "@astryxdesign/core/Card";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Button } from "@astryxdesign/core/Button";
 import { PageHeader } from "@sphr2k/app-kit/react";
-import { useTheme } from "next-themes";
+
 import { Devices, Domain } from "../components";
 import { api, useReasonNames } from "../api";
 import { number } from "../format";
 import type { Summary } from "../../contract";
+const series = [
+  area("total", { label: "All queries", curve: "monotone", stroke: true, opacity: 0.14, formatValue: fullNumber() }),
+  area("blocked", { label: "Blocked", curve: "monotone", stroke: true, opacity: 0.14, formatValue: fullNumber() }),
+];
 const periods = [6, 24, 168, 720, 2160].map((h, i) => ({
   value: String(h),
   label: ["6 hours", "24 hours", "7 days", "30 days", "90 days"][i],
 }));
 export default function Analytics() {
+  const narrow = useMediaQuery("(max-width: 700px)");
   const [hours, set] = useState(24),
     [device, choose] = useState("");
   const { data, refetch, isFetching } = useSuspenseQuery(
     api.history.summary.queryOptions({ input: { hours, device: device || undefined } }),
   );
   const names = useReasonNames();
-  const { resolvedTheme } = useTheme();
-  const graph = useRef<HTMLCanvasElement>(null);
+  const points = toPoints(data.series, hours);
+  const labelForPeriod = (period: unknown) => points[Number(period)]?.label;
   const total = data.series.reduce((s, x) => s + x.total, 0),
     blocked = data.series.reduce((s, x) => s + x.blocked, 0);
-  useEffect(() => {
-    const points = toPoints(data.series, hours);
-    const color = resolvedTheme === "dark" ? "#c5ceda" : "#526071";
-    const chart = new Chart(graph.current!, {
-      type: "line",
-      data: {
-        labels: points.map((p) => p.label),
-        datasets: (
-          [
-            { key: "total", label: "All queries", color: "#4777ed" },
-            { key: "blocked", label: "Blocked", color: "#ed7851" },
-          ] as const
-        ).map((s) => ({
-          label: s.label,
-          data: points.map((p) => p[s.key]),
-          borderWidth: 2,
-          borderColor: s.color,
-          backgroundColor: s.color + "22",
-          pointRadius: 0,
-          fill: true,
-          tension: 0.22,
-        })),
-      },
-      options: {
-        maintainAspectRatio: false,
-        animation: false,
-        interaction: { intersect: false, mode: "index" },
-        plugins: { legend: { labels: { color, usePointStyle: true, boxHeight: 7 } } },
-        scales: {
-          x: { ticks: { color, maxTicksLimit: 8, maxRotation: 0 }, grid: { display: false } },
-          y: { beginAtZero: true, ticks: { color, precision: 0 }, grid: { color: color + "22" } },
-        },
-      },
-    });
-    return () => chart.destroy();
-  }, [data, hours, resolvedTheme]);
   return (
     <>
       <PageHeader
         title="Overview"
         actions={<Button variant="secondary" label="Refresh" isLoading={isFetching} onClick={() => void refetch()} />}
       />
-      <div className="tools">
+      <HStack wrap="wrap" align="end" gap={3}>
         <Devices value={device} onChange={choose} />
         <Selector label="Last" options={periods} value={String(hours)} onChange={(h) => set(Number(h))} />
-      </div>
+      </HStack>
       <Card padding={5}>
-        <div className="metrics">
+        <Grid columns={3} gap={2} className="metrics">
           {[
             ["Queries", number(total)],
             ["Blocked", number(blocked)],
             ["Block rate", total ? ((100 * blocked) / total).toFixed(1) + "%" : "—"],
           ].map(([label, v]) => (
-            <div key={label}>
-              <small>{label}</small>
+            <VStack key={label} gap={1}>
+              <Text as="div" display="block" color="secondary">
+                {label}
+              </Text>
               <strong>{v}</strong>
-            </div>
+            </VStack>
           ))}
-        </div>
+        </Grid>
         <div className="graph">
-          <canvas role="img" aria-label="All and blocked queries over time" ref={graph} />
+          <Chart
+            data={points}
+            xKey="period"
+            formatXValue={labelForPeriod}
+            series={series}
+            height={narrow ? 210 : 260}
+            yDomain={[0, Math.max(5, ...points.map((point) => point.total))]}
+            grid={<ChartGrid vertical={false} />}
+            axes={
+              <>
+                <ChartAxis position="left" formatTick={compactNumber} />
+                <ChartAxis position="bottom" showTicks maxTicks={narrow ? 4 : 8} formatTick={labelForPeriod} />
+              </>
+            }
+            legend
+            tooltip
+          />
         </div>
-        <details>
-          <summary>Query counts by period</summary>
-          {toPoints(data.series, hours).map((p, i) => (
-            <div className="line" key={i}>
+        <Collapsible defaultIsOpen={false} trigger="Query counts by period">
+          {points.map((p, i) => (
+            <HStack wrap="wrap" align="center" justify="between" gap={3} className="line" key={i}>
               {p.label}
               <span>
                 {number(p.total)} queries · {number(p.blocked)} blocked
               </span>
-            </div>
+            </HStack>
           ))}
-        </details>
+        </Collapsible>
       </Card>
-      <div className="split">
+      <Grid columns={narrow ? 1 : 2} gap={5}>
         {(
           [
             ["Blocked domains", "blocked"],
@@ -110,20 +102,28 @@ export default function Analytics() {
           ] as const
         ).map(([title, k]) => (
           <Card key={k} padding={5}>
-            <h2>{title}</h2>
-            {!data[k].length && <p>No queries in this period.</p>}
+            <Heading level={2}>{title}</Heading>
+            {!data[k].length && (
+              <Text as="div" display="block" color="secondary">
+                No queries in this period.
+              </Text>
+            )}
             {data[k].map(({ name, hits }) => (
               <div className="rank" key={name}>
-                <div className="line">
-                  {k === "reasons" ? names([name]) : k === "devices" ? name : <Domain name={name} />}
+                <HStack align="start" justify="between" gap={3} className="line">
+                  {k === "reasons" || k === "devices" ? (
+                    <span>{k === "reasons" ? names([name]) : name}</span>
+                  ) : (
+                    <Domain name={name} />
+                  )}
                   <b>{number(hits)}</b>
-                </div>
+                </HStack>
                 <i style={{ width: (100 * hits) / Math.max(1, ...data[k].map((r) => r.hits)) + "%" }} />
               </div>
             ))}
           </Card>
         ))}
-      </div>
+      </Grid>
     </>
   );
 }
@@ -131,8 +131,12 @@ function toPoints(series: Summary["series"], hours: number) {
   const daily = hours > 48;
   const size = daily ? 24 : 1;
   const now = Math.floor(Date.now() / 3_600_000);
-  const format = new Intl.DateTimeFormat("en", daily ? { day: "numeric", month: "short" } : { timeStyle: "short" });
+  const format = new Intl.DateTimeFormat(
+    "en",
+    daily ? { day: "numeric", month: "short" } : { hour: "2-digit", minute: "2-digit", hourCycle: "h23" },
+  );
   const points = Array.from({ length: hours / size }, (_, i) => ({
+    period: String(i),
     label: format.format((now - (hours / size - 1 - i) * size) * 3_600_000),
     total: 0,
     blocked: 0,

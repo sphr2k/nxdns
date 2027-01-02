@@ -20,7 +20,7 @@ Own lists can be added by address in the dashboard. They take the bits that the 
 
 **Contract.** `src/contract.ts` defines every operation of the dashboard with [oRPC](https://orpc.dev) and Zod. The Worker implements it in `src/api.ts`. The dashboard and the tests call it through `src/client.ts`, so the compiler notices when one side changes. Changes name what should happen, such as blocking a domain, and the Worker reads the current settings before it applies them. An old tab therefore undoes nothing.
 
-**Dashboard.** `src/ui` holds its pages, in React with [Astryx](https://github.com/meta/astryx). TanStack Query loads the data, and Chart.js draws the statistics. `src/ui/main.tsx` lists the pages. The frame around them comes from the shared parts.
+**Dashboard.** `src/ui` holds its pages, in React with [Astryx](https://github.com/meta/astryx). TanStack Query loads the data, and Astryx Charts draws the statistics. `src/ui/main.tsx` lists the pages. The frame around them comes from the shared parts.
 
 **Shared parts.** `@sphr2k/app-kit` ([release tags](https://github.com/sphr2k/app-kit/tags), pinned by Bun) holds what other Workers can use too: the login check, the oRPC endpoint and its client, the frame of the dashboard, the Vite configuration and signed tokens for tests.
 

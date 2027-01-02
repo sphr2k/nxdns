@@ -1,3 +1,6 @@
+import { Spinner } from "@astryxdesign/core/Spinner";
+import { Banner } from "@astryxdesign/core/Banner";
+import { VStack } from "@astryxdesign/core/Stack";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider, MutationCache, useQuery } from "@tanstack/react-query";
@@ -14,7 +17,6 @@ import { SignedOutError } from "@sphr2k/app-kit/client";
 import { Button } from "@astryxdesign/core/Button";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { Selector } from "@astryxdesign/core/Selector";
-import { ShieldCheckIcon } from "@heroicons/react/24/outline";
 import { useTheme } from "next-themes";
 import { access } from "./access";
 import { DevicesPage } from "./pages/devices";
@@ -60,33 +62,38 @@ function Frame() {
   return (
     <AppShell
       name="nxdns"
-      logo={<ShieldCheckIcon width={26} />}
       homeHref="/"
       current={path === "/" ? "/analytics" : path}
       navigation={navigation}
       avatar={{ name: user.data || "Account", onClick: () => setOpen(true) }}
     >
       <section className="dns">
-        {error && (
-          <div role="alert" className="line">
-            <strong>{error.message}</strong>
-            <Button
-              label={error instanceof SignedOutError ? "Sign in" : "Dismiss"}
-              onClick={() => (error instanceof SignedOutError ? location.reload() : setError(undefined))}
+        <VStack gap={5}>
+          {error && (
+            <Banner
+              role="alert"
+              status="error"
+              title={error.message}
+              endContent={
+                <Button
+                  label={error instanceof SignedOutError ? "Sign in" : "Dismiss"}
+                  onClick={() => (error instanceof SignedOutError ? location.reload() : setError(undefined))}
+                />
+              }
             />
-          </div>
-        )}
-        <Suspense fallback={<p role="status">Loading DNS data…</p>}>
-          <Outlet />
-        </Suspense>
-        <Dialog isOpen={open} onOpenChange={setOpen} width={410} padding={5}>
-          <DialogHeader title="Account" onOpenChange={setOpen} />
-          <div className="flow">
-            <strong>{user.data || "nxdns"}</strong>
-            <Selector label="Appearance" options={["system", "light", "dark"]} value={theme} onChange={setTheme} />
-            <Button label="Sign out" onClick={() => location.assign(session.signOutUrl)} />
-          </div>
-        </Dialog>
+          )}
+          <Suspense fallback={<Spinner label="Loading DNS data…" />}>
+            <Outlet />
+          </Suspense>
+          <Dialog isOpen={open} onOpenChange={setOpen} width={410} padding={5}>
+            <DialogHeader title="Account" onOpenChange={setOpen} />
+            <VStack gap={5}>
+              <strong>{user.data || "nxdns"}</strong>
+              <Selector label="Appearance" options={["system", "light", "dark"]} value={theme} onChange={setTheme} />
+              <Button label="Sign out" onClick={() => location.assign(session.signOutUrl)} />
+            </VStack>
+          </Dialog>
+        </VStack>
       </section>
     </AppShell>
   );
@@ -107,19 +114,23 @@ const router = createRouter({
     Object.entries(pages).map(([path, component]) => createRoute({ getParentRoute: () => root, path, component })),
   ),
   defaultErrorComponent: ({ error, reset }) => (
-    <div role="alert">
-      <p>{error instanceof Error ? error.message : "Could not load this page."}</p>
-      <Button
-        label={error instanceof SignedOutError ? "Sign in" : "Try again"}
-        onClick={() => {
-          if (error instanceof SignedOutError) location.reload();
-          else {
-            void client.resetQueries();
-            reset();
-          }
-        }}
-      />
-    </div>
+    <Banner
+      role="alert"
+      status="error"
+      title={error instanceof Error ? error.message : "Could not load this page."}
+      endContent={
+        <Button
+          label={error instanceof SignedOutError ? "Sign in" : "Try again"}
+          onClick={() => {
+            if (error instanceof SignedOutError) location.reload();
+            else {
+              void client.resetQueries();
+              reset();
+            }
+          }}
+        />
+      }
+    />
   ),
 });
 createRoot(document.getElementById("root")!).render(
