@@ -9,10 +9,10 @@ import { Chart, ChartAxis, ChartGrid, area, compactNumber, fullNumber } from "@a
 import "@astryxdesign/charts/charts.css";
 import { Card } from "@astryxdesign/core/Card";
 import { Selector } from "@astryxdesign/core/Selector";
-import { Button } from "@astryxdesign/core/Button";
+
 import { PageHeader } from "@sphr2k/app-kit/react";
 
-import { Devices, Domain } from "../components";
+import { Devices, Domain, LastUpdate } from "../components";
 import { api, useReasonNames } from "../api";
 import { number } from "../format";
 import type { Summary } from "../../contract";
@@ -28,9 +28,10 @@ export default function Analytics() {
   const narrow = useMediaQuery("(max-width: 700px)");
   const [hours, set] = useState(24),
     [device, choose] = useState("");
-  const { data, refetch, isFetching } = useSuspenseQuery(
-    api.history.summary.queryOptions({ input: { hours, device: device || undefined } }),
+  const query = useSuspenseQuery(
+    api.history.summary.queryOptions({ refetchInterval: 60_000, input: { hours, device: device || undefined } }),
   );
+  const { data } = query;
   const names = useReasonNames();
   const points = toPoints(data.series, hours);
   const labelForPeriod = (period: unknown) => points[Number(period)]?.label;
@@ -38,10 +39,7 @@ export default function Analytics() {
     blocked = data.series.reduce((s, x) => s + x.blocked, 0);
   return (
     <>
-      <PageHeader
-        title="Overview"
-        actions={<Button variant="secondary" label="Refresh" isLoading={isFetching} onClick={() => void refetch()} />}
-      />
+      <PageHeader title="Overview" actions={<LastUpdate query={query} />} />
       <HStack wrap="wrap" align="end" gap={3}>
         <Devices value={device} onChange={choose} />
         <Selector label="Last" options={periods} value={String(hours)} onChange={(h) => set(Number(h))} />

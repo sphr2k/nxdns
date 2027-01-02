@@ -1,3 +1,5 @@
+import { StatusDot } from "@astryxdesign/core/StatusDot";
+import { Text } from "@astryxdesign/core/Text";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { GlobeAltIcon } from "@heroicons/react/24/outline";
 import { useState, type ReactNode } from "react";
@@ -78,5 +80,30 @@ export function Confirm({ title, children, run }: { title: string; children: Rea
         </VStack>
       </Dialog>
     </>
+  );
+}
+
+export function LastUpdate({
+  query,
+  live = true,
+}: {
+  query: { dataUpdatedAt: number; isRefetchError: boolean; isPaused: boolean };
+  live?: boolean;
+}) {
+  const active = live && !query.isPaused;
+  const label = query.isRefetchError ? "Refresh failed" : active ? "Live" : "Paused";
+  return (
+    <HStack align="center" gap={2}>
+      <StatusDot variant={query.isRefetchError ? "error" : active ? "success" : "neutral"} label={label} />
+      <Text size="sm" color="secondary">
+        <time title={label + " · Last successful update"} dateTime={new Date(query.dataUpdatedAt).toISOString()}>
+          {new Date(query.dataUpdatedAt).toLocaleTimeString("en-GB", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+          })}
+        </time>
+      </Text>
+    </HStack>
   );
 }

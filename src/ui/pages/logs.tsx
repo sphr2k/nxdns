@@ -13,7 +13,7 @@ import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { useMediaQuery } from "@astryxdesign/core/hooks";
 import type { LogRow } from "../../contract";
 import { api, keepSettings, useReasonNames } from "../api";
-import { Domain, Devices } from "../components";
+import { Domain, Devices, LastUpdate } from "../components";
 import { number, ago } from "../format";
 export function LogsPage() {
   const [device, pick] = useState(""),
@@ -103,14 +103,7 @@ export function LogsPage() {
     <>
       <PageHeader
         title="Query log"
-        actions={
-          <Button
-            variant="secondary"
-            label="Refresh"
-            isLoading={query.isRefetching}
-            onClick={() => void query.refetch()}
-          />
-        }
+        actions={<LastUpdate query={query} live={follow && query.data.pages.length === 1} />}
       />
       <HStack wrap="wrap" align="end" gap={3}>
         <TextInput label="Search domains" value={text} onChange={set} />
