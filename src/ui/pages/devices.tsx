@@ -81,7 +81,15 @@ export function DevicesPage() {
           onChange={(open) => show(String(open))}
         >
           {data.map((d) => (
-            <Collapsible key={d.name} value={d.name} trigger={<strong>{d.name}</strong>}>
+            <Collapsible
+              key={d.name}
+              value={d.name}
+              trigger={
+                <Text display="block" className="device-name">
+                  {d.name}
+                </Text>
+              }
+            >
               <Setup device={d}>
                 <Confirm title={"Remove " + d.name + "?"} run={() => remove.mutate({ name: d.name })}>
                   Remove the profile from this device first. Its DNS address will stop working.
@@ -110,7 +118,7 @@ function Setup({ device, children }: { device: Device; children: ReactNode }) {
       </Text>
       <CodeBlock title="DNS over HTTPS" code={location.origin + "/dns-query/" + device.key} width="100%" isWrapped />
       <HStack gap={2} wrap="wrap">
-        <Button variant="primary" label="Install Apple profile" href={profile} />
+        <Button as="a" variant="primary" label="Install Apple profile" href={profile} />
         <Button variant="secondary" label={label} onClick={() => void copy()} />
         {children}
       </HStack>

@@ -1,3 +1,4 @@
+import { LinkProvider } from "@astryxdesign/core/Link";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { Banner } from "@astryxdesign/core/Banner";
 import { VStack } from "@astryxdesign/core/Stack";
@@ -9,6 +10,7 @@ import {
   createRootRoute,
   createRoute,
   RouterProvider,
+  Link,
   Outlet,
   useRouterState,
 } from "@tanstack/react-router";
@@ -36,16 +38,12 @@ const client = new QueryClient({
   mutationCache: new MutationCache({ onError: report }),
   defaultOptions: { queries: { retry: (n, e) => !(e instanceof SignedOutError) && n < 1, staleTime: 15000 } },
 });
-const filters = [
-  { href: "/blocklists", label: "Blocklists" },
-  { href: "/allowlist", label: "Allowlist" },
-  { href: "/denylist", label: "Denylist" },
-];
 const navigation = [
   { href: "/analytics", label: "Overview" },
   { href: "/logs", label: "Query log" },
   { href: "/devices", label: "Devices" },
-  { label: "Filtering", items: filters },
+  { href: "/blocklists", label: "Blocklists" },
+  { href: "/rules", label: "Rules" },
   { href: "/settings", label: "Settings" },
 ];
 function Frame() {
@@ -60,56 +58,60 @@ function Frame() {
     return () => errors.removeEventListener("failure", handle);
   }, []);
   return (
-    <AppShell
-      name="nxdns"
-      homeHref="/"
-      current={path === "/" ? "/analytics" : path}
-      navigation={navigation}
-      avatar={{ name: user.data || "Account", onClick: () => setOpen(true) }}
-    >
-      <section className="dns">
-        <VStack gap={5}>
-          {error && (
-            <Banner
-              role="alert"
-              status="error"
-              title={error.message}
-              endContent={
-                <Button
-                  label={error instanceof SignedOutError ? "Sign in" : "Dismiss"}
-                  onClick={() => (error instanceof SignedOutError ? location.reload() : setError(undefined))}
-                />
-              }
-            />
-          )}
-          <Suspense fallback={<Spinner label="Loading DNS data…" />}>
-            <Outlet />
-          </Suspense>
-          <Dialog isOpen={open} onOpenChange={setOpen} width={410} padding={5}>
-            <DialogHeader title="Account" onOpenChange={setOpen} />
-            <VStack gap={5}>
-              <strong>{user.data || "nxdns"}</strong>
-              <Selector label="Appearance" options={["system", "light", "dark"]} value={theme} onChange={setTheme} />
-              <Button label="Sign out" onClick={() => location.assign(session.signOutUrl)} />
-            </VStack>
-          </Dialog>
-        </VStack>
-      </section>
-    </AppShell>
+    <LinkProvider component={Link}>
+      <AppShell
+        name="nxdns"
+        homeHref="/"
+        current={path === "/" ? "/analytics" : path}
+        navigation={navigation}
+        avatar={{ name: user.data || "Account", onClick: () => setOpen(true) }}
+      >
+        <section
+          className={["/devices", "/settings", "/rules", "/blocklists"].includes(path) ? "dns form-page" : "dns"}
+        >
+          <VStack gap={5}>
+            {error && (
+              <Banner
+                role="alert"
+                status="error"
+                title={error.message}
+                endContent={
+                  <Button
+                    label={error instanceof SignedOutError ? "Sign in" : "Dismiss"}
+                    onClick={() => (error instanceof SignedOutError ? location.reload() : setError(undefined))}
+                  />
+                }
+              />
+            )}
+            <Suspense fallback={<Spinner label="Loading DNS data…" />}>
+              <Outlet />
+            </Suspense>
+            <Dialog isOpen={open} onOpenChange={setOpen} width={410} padding={5}>
+              <DialogHeader title="Account" onOpenChange={setOpen} />
+              <VStack gap={5}>
+                <strong>{user.data || "nxdns"}</strong>
+                <Selector label="Appearance" options={["system", "light", "dark"]} value={theme} onChange={setTheme} />
+                <Button label="Sign out" onClick={() => location.assign(session.signOutUrl)} />
+              </VStack>
+            </Dialog>
+          </VStack>
+        </section>
+      </AppShell>
+    </LinkProvider>
   );
 }
-const root = createRootRoute({ component: Frame, notFoundComponent: () => <a href="/">Return to overview</a> });
+const root = createRootRoute({ component: Frame, notFoundComponent: () => <Link to="/">Return to overview</Link> });
 const pages = {
   "/": Analytics,
   "/analytics": Analytics,
   "/devices": DevicesPage,
   "/logs": LogsPage,
   "/blocklists": BlocklistsPage,
-  "/allowlist": () => <DomainsPage kind="allow" />,
-  "/denylist": () => <DomainsPage kind="deny" />,
+  "/rules": DomainsPage,
   "/settings": SettingsPage,
 };
 const router = createRouter({
+  scrollRestoration: true,
   routeTree: root.addChildren(
     Object.entries(pages).map(([path, component]) => createRoute({ getParentRoute: () => root, path, component })),
   ),

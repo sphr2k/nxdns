@@ -12,7 +12,7 @@
     "@orpc/server": "2.0.1",
     "@orpc/tanstack-query": "2.0.1",
     "@portable/dns-packet": "0.1.1",
-    "@sphr2k/app-kit": "github:sphr2k/app-kit#v0.7.0",
+    "@sphr2k/app-kit": "github:sphr2k/app-kit#v0.8.3",
     "@stylexjs/stylex": "^0.19.2",
     "@tanstack/react-query": "5.109.0",
     "@tanstack/react-router": "1.172.1",

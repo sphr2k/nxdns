@@ -1,4 +1,4 @@
-import { Text } from "@astryxdesign/core/Text";
+import { Heading, Text } from "@astryxdesign/core/Text";
 import { HStack } from "@astryxdesign/core/Stack";
 import { useState } from "react";
 import { useSuspenseQuery, useMutation } from "@tanstack/react-query";
@@ -9,17 +9,18 @@ import { Card } from "@astryxdesign/core/Card";
 import { Badge } from "@astryxdesign/core/Badge";
 import { api, keepSettings, useReasonNames } from "../api";
 import { Domain } from "../components";
-export function DomainsPage({ kind }: { kind: "allow" | "deny" }) {
+export function DomainsPage() {
   const [domain, set] = useState("");
   const names = useReasonNames();
-  const entries = useSuspenseQuery(api.settings.get.queryOptions()).data[kind];
-  const add = useMutation(api.rules[kind].mutationOptions(keepSettings));
+  const { data } = useSuspenseQuery(api.settings.get.queryOptions());
+  const allow = useMutation(api.rules.allow.mutationOptions(keepSettings));
+  const deny = useMutation(api.rules.deny.mutationOptions(keepSettings));
   const remove = useMutation(api.rules.remove.mutationOptions(keepSettings));
   const test = useMutation(api.rules.test.mutationOptions());
   const result = test.data;
   return (
     <>
-      <PageHeader title={kind === "allow" ? "Allowlist" : "Denylist"} meta={entries.length} />
+      <PageHeader title="Rules" />
       <Card padding={5}>
         <form
           onSubmit={(e) => {
@@ -28,32 +29,51 @@ export function DomainsPage({ kind }: { kind: "allow" | "deny" }) {
           }}
         >
           <HStack wrap="wrap" align="end" gap={3}>
-            <TextInput
-              label="Domain"
-              value={domain}
-              onChange={(v) => {
-                set(v);
-                test.reset();
-              }}
-              placeholder="example.org"
-            />
-            <Button type="submit" variant="secondary" label="Check" isDisabled={!domain} isLoading={test.isPending} />
-            <Button
-              label={kind === "allow" ? "Allow domain" : "Block domain"}
-              isDisabled={!domain}
-              isLoading={add.isPending}
-              onClick={() =>
-                add.mutate(
-                  { domain },
-                  {
-                    onSuccess: () => {
-                      set("");
-                      test.reset();
-                    },
-                  },
-                )
-              }
-            />
+            <div className="grow">
+              <TextInput
+                width="100%"
+                label="Domain"
+                value={domain}
+                onChange={(v) => {
+                  set(v);
+                  test.reset();
+                }}
+                placeholder="example.org"
+              />
+            </div>
+            <HStack gap={2}>
+              <Button
+                type="submit"
+                variant="secondary"
+                label="Check"
+                isDisabled={!domain.trim()}
+                isLoading={test.isPending}
+              />
+              {[
+                { label: "Allow", action: allow },
+                { label: "Deny", action: deny },
+              ].map(({ label, action }) => (
+                <Button
+                  key={label}
+                  type="button"
+                  label={label}
+                  variant="secondary"
+                  isDisabled={!domain.trim() || allow.isPending || deny.isPending}
+                  isLoading={action.isPending}
+                  onClick={() =>
+                    action.mutate(
+                      { domain },
+                      {
+                        onSuccess: () => {
+                          set("");
+                          test.reset();
+                        },
+                      },
+                    )
+                  }
+                />
+              ))}
+            </HStack>
           </HStack>
         </form>
         {result && (
@@ -64,24 +84,30 @@ export function DomainsPage({ kind }: { kind: "allow" | "deny" }) {
           </HStack>
         )}
       </Card>
-      <Card padding={5}>
-        {entries.length === 0 && (
-          <Text as="div" display="block" color="secondary">
-            No custom rules yet.
-          </Text>
-        )}
-        {entries.map((d) => (
-          <HStack wrap="wrap" align="center" justify="between" gap={3} className="line" key={d}>
-            <Domain name={d} />
-            <Button
-              label="Remove"
-              variant="ghost"
-              isDisabled={remove.isPending}
-              onClick={() => remove.mutate({ domain: d }, { onSuccess: () => test.reset() })}
-            />
-          </HStack>
-        ))}
-      </Card>
+      {(["allow", "deny"] as const).map((kind) => {
+        const entries = data[kind];
+        return (
+          <Card key={kind} padding={5}>
+            <Heading level={2}>{kind === "allow" ? "Allow" : "Deny"}</Heading>
+            {entries.length === 0 && (
+              <Text as="div" display="block" color="secondary">
+                No custom rules yet.
+              </Text>
+            )}
+            {entries.map((d) => (
+              <HStack wrap="wrap" align="center" justify="between" gap={3} className="line" key={d}>
+                <Domain name={d} />
+                <Button
+                  label="Remove"
+                  variant="ghost"
+                  isDisabled={remove.isPending}
+                  onClick={() => remove.mutate({ domain: d }, { onSuccess: () => test.reset() })}
+                />
+              </HStack>
+            ))}
+          </Card>
+        );
+      })}
     </>
   );
 }
