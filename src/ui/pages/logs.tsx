@@ -1,180 +1,110 @@
-import { ActionButton } from "@react-spectrum/s2/ActionButton";
-import { ActionMenu, MenuItem } from "@react-spectrum/s2/ActionMenu";
-import { Button } from "@react-spectrum/s2/Button";
-import { SearchField } from "@react-spectrum/s2/SearchField";
-import { StatusLight } from "@react-spectrum/s2/StatusLight";
-import { Switch } from "@react-spectrum/s2/Switch";
-import { Cell, Column, Row as TableRow, TableBody, TableHeader, TableView } from "@react-spectrum/s2/TableView";
-import { ToastQueue } from "@react-spectrum/s2/Toast";
-import Refresh from "@react-spectrum/s2/icons/Refresh";
-import { style } from "@react-spectrum/s2/style" with { type: "macro" };
-import { useMutation, useSuspenseInfiniteQuery } from "@tanstack/react-query";
-import { useDeferredValue, useState } from "react";
-import type { LogRow } from "../../contract";
-import { Bar, Block, Row, Rows } from "../../../app-kit/react";
+import { useState, useDeferredValue } from "react";
+import { useSuspenseInfiniteQuery, useMutation } from "@tanstack/react-query";
+import { PageHeader } from "@sphr2k/app-kit/react";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Card } from "@astryxdesign/core/Card";
+import { Button } from "@astryxdesign/core/Button";
+import { Switch } from "@astryxdesign/core/Switch";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { api, keepSettings, useReasonNames } from "../api";
-import { Decision, DevicePicker, DomainName, Favicon } from "../components";
-import { ago, number } from "../format";
-import { useMedia } from "../media";
-
-/** What makes a row the same one after the next load. Its hits can grow. */
-const keyOf = ({ at, device, domain, blocked, reasons }: LogRow) => [at, device, domain, blocked, reasons].join(" ");
-
+import { Domain, Devices } from "../components";
+import { number, ago } from "../format";
 export function LogsPage() {
-  const [filter, setFilter] = useState({ search: "", blocked: false, device: "" });
-  // The old rows stay until the new ones are there.
-  const loaded = useDeferredValue(filter);
-  const [isMenuOpen, setMenuOpen] = useState(false);
+  const [device, pick] = useState(""),
+    [text, set] = useState(""),
+    [blocked, filter] = useState(false),
+    [follow, live] = useState(true);
+  const search = useDeferredValue(text);
   const names = useReasonNames();
-
-  const { data, hasNextPage, isFetchingNextPage, fetchNextPage, refetch, isRefetching } = useSuspenseInfiniteQuery(
+  const query = useSuspenseInfiniteQuery(
     api.history.page.infiniteOptions({
-      input: (offset: number) => ({ ...loaded, blocked: loaded.blocked || undefined, offset }),
+      input: (offset: number) => ({
+        device: device || undefined,
+        search: search || undefined,
+        blocked: blocked || undefined,
+        offset,
+      }),
       initialPageParam: 0,
       getNextPageParam: ({ next }) => next,
-      // The first page follows the log. Whoever reads older queries, or uses a menu, keeps the rows where they are.
-      refetchInterval: ({ state }) => state.data?.pages.length === 1 && !isMenuOpen && 5000,
-      refetchOnWindowFocus: ({ state }) => state.data?.pages.length === 1,
+      refetchInterval: ({ state }) => (follow && state.data?.pages.length === 1 ? 5000 : false),
+      refetchOnWindowFocus: ({ state }) => follow && state.data?.pages.length === 1,
     }),
   );
-  const isFollowing = data.pages.length === 1;
-  const isLive = isFollowing && !isMenuOpen;
-  // New queries move the older ones, so a page can repeat rows of the one before.
-  const rows = [...new Map(data.pages.flatMap((page) => page.rows).map((row) => [keyOf(row), row]))].map(
-    ([id, row]) => ({ id, ...row }),
+  const rows = new Map(
+    query.data.pages
+      .flatMap((p) => p.rows)
+      .map((r) => [JSON.stringify([r.at, r.device, r.domain, r.blocked, r.reasons]), r]),
   );
-  const isStale = filter !== loaded;
-  const List = useMedia("(min-width: 1024px)") ? LogTable : LogRows;
-
+  const allow = useMutation(api.rules.allow.mutationOptions(keepSettings)),
+    deny = useMutation(api.rules.deny.mutationOptions(keepSettings));
+  const [notice, notify] = useState("");
   return (
-    <Block>
-      <Bar>
-        <SearchField
-          aria-label="Search domains"
-          placeholder="Search domains"
-          onSubmit={(search) => setFilter((others) => ({ ...others, search }))}
-          onClear={() => setFilter((others) => ({ ...others, search: "" }))}
-          styles={style({ flexGrow: 1, flexBasis: { default: "full", sm: 192 } })}
-        />
-        <DevicePicker value={filter.device} onChange={(device) => setFilter((others) => ({ ...others, device }))} />
-        <Switch
-          isSelected={filter.blocked}
-          onChange={(blocked) => setFilter((others) => ({ ...others, blocked }))}
-          styles={style({ flexGrow: { default: 1, sm: 0 } })}
-        >
-          Blocked only
-        </Switch>
-        <StatusLight variant={isLive ? "positive" : "neutral"}>{isLive ? "Live" : "Paused"}</StatusLight>
-        <ActionButton isQuiet aria-label="Refresh" isPending={isRefetching && !isFollowing} onPress={() => refetch()}>
-          <Refresh />
-        </ActionButton>
-      </Bar>
-      <List rows={rows} names={names} isStale={isStale} onMenuChange={setMenuOpen} />
-      {hasNextPage && (
-        <Button
-          variant="secondary"
-          styles={style({ alignSelf: "center" })}
-          isPending={isFetchingNextPage}
-          onPress={() => fetchNextPage()}
-        >
-          Load more
-        </Button>
-      )}
-    </Block>
-  );
-}
-
-interface ListProps {
-  rows: (LogRow & { id: string })[];
-  names: (reasons: string[]) => string;
-  isStale: boolean;
-  onMenuChange: (isOpen: boolean) => void;
-}
-
-const LogTable = ({ rows, names, isStale, onMenuChange }: ListProps) => (
-  <TableView
-    aria-label="Queries"
-    isQuiet
-    overflowMode="wrap"
-    loadingState={isStale ? "filtering" : "idle"}
-    styles={style({ width: "full" })}
-  >
-    <TableHeader>
-      <Column isRowHeader>Domain</Column>
-      <Column width={216}>Decision</Column>
-      <Column width={112}>Device</Column>
-      <Column width={152} align="end">
-        Time
-      </Column>
-      <Column width={56} aria-label="Actions">
-        {" "}
-      </Column>
-    </TableHeader>
-    <TableBody items={rows} dependencies={[names]} renderEmptyState={() => "Nothing found."}>
-      {(row) => (
-        <TableRow>
-          <Cell textValue={row.domain}>
-            <div className={style({ display: "flex", alignItems: "center", gap: 8 })}>
-              <Favicon domain={row.domain} />
-              <span className={style({ minWidth: 0, fontWeight: "bold", overflowWrap: "anywhere" })}>
-                <DomainName domain={row.domain} />
-              </span>
-            </div>
-          </Cell>
-          <Cell textValue={row.blocked ? "Blocked" : "Allowed"}>
-            <Decision blocked={row.blocked} />
-            <span className={style({ font: "ui-sm", color: "neutral-subdued" })}>{names(row.reasons)}</span>
-          </Cell>
-          <Cell>{row.device}</Cell>
-          <Cell align="end" textValue={ago(row.at)}>
-            <Time row={row} />
-          </Cell>
-          <Cell textValue="Actions">
-            <RowMenu domain={row.domain} onOpenChange={onMenuChange} />
-          </Cell>
-        </TableRow>
-      )}
-    </TableBody>
-  </TableView>
-);
-
-/** For small screens. */
-const LogRows = ({ rows, names, isStale, onMenuChange }: ListProps) => (
-  <Rows empty="Nothing found." isStale={isStale}>
-    {rows.map((row) => (
-      <Row
-        key={row.id}
-        media={<Favicon domain={row.domain} />}
-        title={<DomainName domain={row.domain} />}
-        text={
-          <div className={style({ display: "flex", alignItems: "center", gap: 8 })}>
-            <Decision blocked={row.blocked} />
-            <span className={style({ flexGrow: 1 })}>{row.device}</span>
-            <Time row={row} />
-          </div>
+    <>
+      <PageHeader
+        title="Query log"
+        actions={
+          <Button
+            variant="secondary"
+            label="Refresh"
+            isLoading={query.isRefetching}
+            onClick={() => void query.refetch()}
+          />
         }
-        details={names(row.reasons)}
-        actions={<RowMenu domain={row.domain} onOpenChange={onMenuChange} />}
       />
-    ))}
-  </Rows>
-);
-
-const Time = ({ row: { at, hits } }: { row: LogRow }) => (
-  <time title={new Date(at).toLocaleString()} className={style({ fontVariantNumeric: "tabular-nums" })}>
-    {ago(at)}
-    {hits > 1 && ` · ${number(hits)}×`}
-  </time>
-);
-
-function RowMenu({ domain, onOpenChange }: { domain: string; onOpenChange: (isOpen: boolean) => void }) {
-  const done = (list: string) => () => void ToastQueue.positive(`${domain} is on the ${list}`, { timeout: 5000 });
-  const deny = useMutation(api.rules.deny.mutationOptions(keepSettings));
-  const allow = useMutation(api.rules.allow.mutationOptions(keepSettings));
-  return (
-    <ActionMenu isQuiet size="S" aria-label={`Actions for ${domain}`} onOpenChange={onOpenChange}>
-      <MenuItem onAction={() => deny.mutate({ domain }, { onSuccess: done("denylist") })}>Block</MenuItem>
-      <MenuItem onAction={() => allow.mutate({ domain }, { onSuccess: done("allowlist") })}>Allow</MenuItem>
-    </ActionMenu>
+      <div className="tools">
+        <TextInput label="Search domains" value={text} onChange={set} />
+        <Devices value={device} onChange={pick} />
+        <Switch label="Blocked only" value={blocked} onChange={filter} />
+        <Switch
+          label="Live"
+          value={follow && query.data.pages.length === 1}
+          isDisabled={query.data.pages.length > 1}
+          onChange={live}
+        />
+      </div>
+      {notice && <p role="status">{notice}</p>}
+      <Card padding={4}>
+        {!rows.size && <p>No matching queries.</p>}
+        {Array.from(rows, ([key, r]) => (
+          <div key={key} className="line">
+            <div className="grow">
+              <Domain name={r.domain} />
+              <small title={new Date(r.at).toLocaleString()}>
+                {r.device} · {ago(r.at)} · {number(r.hits)}× {names(r.reasons)}
+              </small>
+            </div>
+            <Badge label={r.blocked ? "Blocked" : "Allowed"} variant={r.blocked ? "error" : "success"} />
+            <div className="tools">
+              {(
+                [
+                  ["Allow", allow],
+                  ["Block", deny],
+                ] as const
+              ).map(([label, m]) => (
+                <Button
+                  key={label}
+                  label={label}
+                  variant="ghost"
+                  isDisabled={allow.isPending || deny.isPending}
+                  onClick={() =>
+                    m.mutate(
+                      { domain: r.domain },
+                      { onSuccess: () => notify(r.domain + " added to " + label.toLowerCase() + "list") },
+                    )
+                  }
+                />
+              ))}
+            </div>
+          </div>
+        ))}
+      </Card>
+      {query.hasNextPage && (
+        <Button
+          label="Load older queries"
+          isLoading={query.isFetchingNextPage}
+          onClick={() => void query.fetchNextPage()}
+        />
+      )}
+    </>
   );
 }

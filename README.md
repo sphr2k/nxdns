@@ -20,9 +20,9 @@ Own lists can be added by address in the dashboard. They take the bits that the 
 
 **Contract.** `src/contract.ts` defines every operation of the dashboard with [oRPC](https://orpc.dev) and Zod. The Worker implements it in `src/api.ts`. The dashboard and the tests call it through `src/client.ts`, so the compiler notices when one side changes. Changes name what should happen, such as blocking a domain, and the Worker reads the current settings before it applies them. An old tab therefore undoes nothing.
 
-**Dashboard.** `src/ui` holds its pages, in React with [React Spectrum](https://react-spectrum.adobe.com). TanStack Query loads the data, and Chart.js draws the statistics. `src/ui/main.tsx` lists the pages. The frame around them comes from the shared parts.
+**Dashboard.** `src/ui` holds its pages, in React with [Astryx](https://github.com/meta/astryx). TanStack Query loads the data, and Chart.js draws the statistics. `src/ui/main.tsx` lists the pages. The frame around them comes from the shared parts.
 
-**Shared parts.** [`app-kit`](app-kit/README.md) holds what other Workers can use too: the login check, the oRPC endpoint and its client, the frame of the dashboard, the Vite configuration and signed tokens for tests.
+**Shared parts.** `@sphr2k/app-kit` ([source](https://github.com/sphr2k/app-kit/tree/9302986603b1b49b503f1ffd759f8332bc2df917), packed in `vendor/`) holds what other Workers can use too: the login check, the oRPC endpoint and its client, the frame of the dashboard, the Vite configuration and signed tokens for tests.
 
 ## Bindings
 
@@ -52,3 +52,5 @@ mise run deploy  # brings the working copy live without a release
 ```
 
 The next release replaces what `mise run deploy` has brought live. Merges to `main` are released by [sphr2k/ci](https://github.com/sphr2k/ci).
+
+Run `bunx cf build` then `CHROME=/path/to/chromium node scripts/dashboard.mjs` to check desktop and mobile layouts against fixtures. No production service is contacted.

@@ -1,150 +1,132 @@
-import { Picker, PickerItem } from "@react-spectrum/s2/Picker";
-import { style } from "@react-spectrum/s2/style" with { type: "macro" };
+import { useState, useEffect, useRef } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { type ReactNode, useDeferredValue, useState } from "react";
-import type { Summary } from "../../contract";
-import { Bar, Block, Page, Row, Rows } from "../../../app-kit/react";
+import { Chart } from "chart.js/auto";
+import { Card } from "@astryxdesign/core/Card";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Button } from "@astryxdesign/core/Button";
+import { PageHeader } from "@sphr2k/app-kit/react";
+import { useTheme } from "next-themes";
+import { Devices, Domain } from "../components";
 import { api, useReasonNames } from "../api";
-import { AreaChart } from "../chart";
-import { DevicePicker, DomainName, Favicon, filterPicker } from "../components";
 import { number } from "../format";
-
-const PERIODS = [
-  { id: 6, label: "Last 6 hours" },
-  { id: 24, label: "Last 24 hours" },
-  { id: 168, label: "Last 7 days" },
-  { id: 720, label: "Last 30 days" },
-  { id: 2160, label: "Last 3 months" },
-];
-
-export default function AnalyticsPage() {
-  const [filter, setFilter] = useState({ hours: 24, device: "" });
-  // The old numbers stay until the new ones are there.
-  const loaded = useDeferredValue(filter);
-  const { data } = useSuspenseQuery(
-    api.history.summary.queryOptions({
-      input: { hours: loaded.hours, device: loaded.device || undefined },
-      // These queries are the expensive ones.
-      staleTime: 60_000,
-    }),
+import type { Summary } from "../../contract";
+const periods = [6, 24, 168, 720, 2160].map((h, i) => ({
+  value: String(h),
+  label: ["6 hours", "24 hours", "7 days", "30 days", "90 days"][i],
+}));
+export default function Analytics() {
+  const [hours, set] = useState(24),
+    [device, choose] = useState("");
+  const { data, refetch, isFetching } = useSuspenseQuery(
+    api.history.summary.queryOptions({ input: { hours, device: device || undefined } }),
   );
   const names = useReasonNames();
-  const sum = (key: "total" | "blocked") => data.series.reduce((total, row) => total + row[key], 0);
-  const [total, blocked] = [sum("total"), sum("blocked")];
-
+  const { resolvedTheme } = useTheme();
+  const graph = useRef<HTMLCanvasElement>(null);
+  const total = data.series.reduce((s, x) => s + x.total, 0),
+    blocked = data.series.reduce((s, x) => s + x.blocked, 0);
+  useEffect(() => {
+    const points = toPoints(data.series, hours);
+    const color = resolvedTheme === "dark" ? "#c5ceda" : "#526071";
+    const chart = new Chart(graph.current!, {
+      type: "line",
+      data: {
+        labels: points.map((p) => p.label),
+        datasets: (
+          [
+            { key: "total", label: "All queries", color: "#4777ed" },
+            { key: "blocked", label: "Blocked", color: "#ed7851" },
+          ] as const
+        ).map((s) => ({
+          label: s.label,
+          data: points.map((p) => p[s.key]),
+          borderWidth: 2,
+          borderColor: s.color,
+          backgroundColor: s.color + "22",
+          pointRadius: 0,
+          fill: true,
+          tension: 0.22,
+        })),
+      },
+      options: {
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { intersect: false, mode: "index" },
+        plugins: { legend: { labels: { color, usePointStyle: true, boxHeight: 7 } } },
+        scales: {
+          x: { ticks: { color, maxTicksLimit: 8, maxRotation: 0 }, grid: { display: false } },
+          y: { beginAtZero: true, ticks: { color, precision: 0 }, grid: { color: color + "22" } },
+        },
+      },
+    });
+    return () => chart.destroy();
+  }, [data, hours, resolvedTheme]);
   return (
-    <Page>
-      <Bar>
-        <DevicePicker value={filter.device} onChange={(device) => setFilter((others) => ({ ...others, device }))} />
-        <Picker
-          aria-label="Period"
-          items={PERIODS}
-          value={filter.hours}
-          styles={filterPicker}
-          onChange={(hours) => setFilter((others) => ({ ...others, hours: Number(hours) }))}
-        >
-          {({ id, label }) => <PickerItem id={id}>{label}</PickerItem>}
-        </Picker>
-      </Bar>
-      <div
-        className={style({
-          display: "flex",
-          flexDirection: "column",
-          gap: 40,
-          opacity: { isStale: 0.6 },
-        })({ isStale: filter !== loaded })}
-      >
-        <dl
-          className={style({
-            display: "grid",
-            gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-            gap: 16,
-            margin: 0,
-            paddingY: 16,
-            borderWidth: 0,
-            borderTopWidth: 1,
-            borderBottomWidth: 1,
-            borderStyle: "solid",
-            borderColor: "gray-200",
-          })}
-        >
-          <Stat label="Queries" value={number(total)} />
-          <Stat label="Blocked" value={number(blocked)} />
-          <Stat label="Block rate" value={`${(total ? (blocked / total) * 100 : 0).toFixed(1)}%`} />
-        </dl>
-        <AreaChart title="Queries over time" points={toPoints(data.series, loaded.hours)} />
-        <div
-          className={style({
-            display: "grid",
-            gridTemplateColumns: { default: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" },
-            columnGap: 32,
-            rowGap: 40,
-          })}
-        >
-          <TopList
-            title="Resolved domains"
-            rows={data.allowed}
-            media={(name) => <Favicon domain={name} />}
-            describe={(name) => <DomainName domain={name} />}
-          />
-          <TopList
-            title="Blocked domains"
-            rows={data.blocked}
-            media={(name) => <Favicon domain={name} />}
-            describe={(name) => <DomainName domain={name} />}
-          />
-          <TopList title="Reasons for blocking" rows={data.reasons} describe={(reason) => names([reason])} />
-          <TopList title="Devices" rows={data.devices} />
-          <TopList
-            title="Root domains"
-            rows={data.roots}
-            media={(name) => <Favicon domain={name} />}
-            describe={(name) => <DomainName domain={`*.${name}`} />}
-          />
-        </div>
+    <>
+      <PageHeader
+        title="Overview"
+        actions={<Button variant="secondary" label="Refresh" isLoading={isFetching} onClick={() => void refetch()} />}
+      />
+      <div className="tools">
+        <Devices value={device} onChange={choose} />
+        <Selector label="Last" options={periods} value={String(hours)} onChange={(h) => set(Number(h))} />
       </div>
-    </Page>
+      <Card padding={5}>
+        <div className="metrics">
+          {[
+            ["Queries", number(total)],
+            ["Blocked", number(blocked)],
+            ["Block rate", total ? ((100 * blocked) / total).toFixed(1) + "%" : "—"],
+          ].map(([label, v]) => (
+            <div key={label}>
+              <small>{label}</small>
+              <strong>{v}</strong>
+            </div>
+          ))}
+        </div>
+        <div className="graph">
+          <canvas role="img" aria-label="All and blocked queries over time" ref={graph} />
+        </div>
+        <details>
+          <summary>Query counts by period</summary>
+          {toPoints(data.series, hours).map((p, i) => (
+            <div className="line" key={i}>
+              {p.label}
+              <span>
+                {number(p.total)} queries · {number(p.blocked)} blocked
+              </span>
+            </div>
+          ))}
+        </details>
+      </Card>
+      <div className="split">
+        {(
+          [
+            ["Blocked domains", "blocked"],
+            ["Resolved domains", "allowed"],
+            ["Devices", "devices"],
+            ["Reasons for blocking", "reasons"],
+            ["Root domains", "roots"],
+          ] as const
+        ).map(([title, k]) => (
+          <Card key={k} padding={5}>
+            <h2>{title}</h2>
+            {!data[k].length && <p>No queries in this period.</p>}
+            {data[k].map(({ name, hits }) => (
+              <div className="rank" key={name}>
+                <div className="line">
+                  {k === "reasons" ? names([name]) : k === "devices" ? name : <Domain name={name} />}
+                  <b>{number(hits)}</b>
+                </div>
+                <i style={{ width: (100 * hits) / Math.max(1, ...data[k].map((r) => r.hits)) + "%" }} />
+              </div>
+            ))}
+          </Card>
+        ))}
+      </div>
+    </>
   );
 }
-
-const Stat = ({ label, value }: { label: string; value: string }) => (
-  <div>
-    <dt className={style({ font: "ui", color: "neutral-subdued" })}>{label}</dt>
-    <dd
-      className={style({
-        font: { default: "title-xl", md: "title-2xl" },
-        margin: 0,
-        fontVariantNumeric: "tabular-nums",
-      })}
-    >
-      {value}
-    </dd>
-  </div>
-);
-
-interface TopListProps {
-  title: string;
-  rows: Summary["devices"];
-  media?: (name: string) => ReactNode;
-  describe?: (name: string) => ReactNode;
-}
-
-const TopList = ({ title, rows, media, describe = (name) => name }: TopListProps) => (
-  <Block title={title}>
-    <Rows empty="No data yet.">
-      {rows.map(({ name, hits }) => (
-        <Row
-          key={name}
-          media={media?.(name)}
-          title={describe(name)}
-          actions={<span className={style({ font: "ui-lg", fontVariantNumeric: "tabular-nums" })}>{number(hits)}</span>}
-        />
-      ))}
-    </Rows>
-  </Block>
-);
-
-/** One point per hour, or per day for long periods, including the ones without queries. */
 function toPoints(series: Summary["series"], hours: number) {
   const daily = hours > 48;
   const size = daily ? 24 : 1;

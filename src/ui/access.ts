@@ -1,4 +1,7 @@
-import type { SignIn } from "../../app-kit/react";
+interface SignIn {
+  user(): Promise<string | null>;
+  signOutUrl: string;
+}
 
 /** Cloudflare Access in front of the Worker. */
 export const access = (): SignIn => ({

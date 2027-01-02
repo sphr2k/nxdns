@@ -1,178 +1,144 @@
-import { ActionButton } from "@react-spectrum/s2/ActionButton";
-import { Button } from "@react-spectrum/s2/Button";
-import { Content, Dialog, DialogContainer, DialogTrigger, Heading } from "@react-spectrum/s2/Dialog";
-import { Link } from "@react-spectrum/s2/Link";
-import { SearchField } from "@react-spectrum/s2/SearchField";
-import { StatusLight } from "@react-spectrum/s2/StatusLight";
-import { ToastQueue } from "@react-spectrum/s2/Toast";
-import Delete from "@react-spectrum/s2/icons/Delete";
-import { style } from "@react-spectrum/s2/style" with { type: "macro" };
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import type { List } from "../../contract";
-import { Block, Page, PageAction, Row, Rows } from "../../../app-kit/react";
+import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { PageHeader } from "@sphr2k/app-kit/react";
+import { Card } from "@astryxdesign/core/Card";
+import { Switch } from "@astryxdesign/core/Switch";
+import { Button } from "@astryxdesign/core/Button";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { api, keepLists } from "../api";
-import { FormDialog } from "../components";
-import { ago, number } from "../format";
-
-const isNative = ({ id }: List) => id.startsWith("native-");
-
-function useLists() {
-  const { data: lists } = useSuspenseQuery(api.lists.all.queryOptions());
-  const { data: settings } = useSuspenseQuery(api.settings.get.queryOptions());
-  return { lists, isEnabled: ({ id, own }: List) => own || settings.lists.includes(id) };
-}
-
+import { Confirm } from "../components";
+import { number, ago } from "../format";
 export function BlocklistsPage() {
-  const { lists, isEnabled } = useLists();
-  const catalog = lists.filter((list) => !list.own && isEnabled(list));
-  const rows = (shown: List[]) => shown.map((list) => <ListRow key={list.id} list={list} isEnabled />);
-  return (
-    <Page>
-      <PageAction>
-        <RefreshButton />
-      </PageAction>
-      <Block
-        title="Ads and trackers"
-        action={<ListPicker title="Ads and trackers" filter={(list) => !isNative(list)} />}
-      >
-        <Rows empty="No lists yet.">{rows(catalog.filter((list) => !isNative(list)))}</Rows>
-      </Block>
-      <Block
-        title="Native tracking"
-        text="What the makers of devices collect in the operating system."
-        action={<ListPicker title="Native tracking" filter={isNative} />}
-      >
-        <Rows empty="No lists yet.">{rows(catalog.filter(isNative))}</Rows>
-      </Block>
-      <Block title="Your own lists" action={<OwnListButton />}>
-        <Rows empty="No lists yet.">{rows(lists.filter(({ own }) => own))}</Rows>
-      </Block>
-    </Page>
-  );
-}
-
-/** One list with what is known about it. An offer also says whether it is already in use. */
-function ListRow({ list, isEnabled, isOffer }: { list: List; isEnabled: boolean; isOffer?: boolean }) {
-  const { id, own, name, description, website, meta } = list;
-  const operation = own ? api.lists.remove : isEnabled ? api.lists.disable : api.lists.enable;
-  const change = useMutation(operation.mutationOptions(keepLists));
-  const press = { isPending: change.isPending, onPress: () => change.mutate({ id }) };
-  return (
-    <Row
-      title={name}
-      status={isOffer && isEnabled && <StatusLight variant="positive">Added</StatusLight>}
-      text={description}
-      details={
-        <>
-          <Link href={website} target="_blank" rel="noreferrer" variant="secondary">
-            {website.slice("https://".length)}
-          </Link>
-          {" · "}
-          {meta ? `${number(meta.count)} entries · Updated ${ago(Date.parse(meta.updatedAt))}` : "Not downloaded yet"}
-        </>
-      }
-      actions={
-        isEnabled ? (
-          <ActionButton isQuiet aria-label={`Remove ${name}`} {...press}>
-            <Delete />
-          </ActionButton>
-        ) : (
-          <Button size="S" variant="secondary" aria-label={`Add ${name}`} {...press}>
-            Add
-          </Button>
-        )
-      }
-    />
-  );
-}
-
-/** The part of the catalog that `filter` lets through, in a dialog. */
-function ListPicker({ title, filter }: { title: string; filter: (list: List) => boolean }) {
-  const { lists, isEnabled } = useLists();
-  const [search, setSearch] = useState("");
-  const shown = lists.filter(
-    (list) =>
-      !list.own &&
-      filter(list) &&
-      `${list.name} ${list.description}`.toLowerCase().includes(search.trim().toLowerCase()),
-  );
-  return (
-    <DialogTrigger onOpenChange={() => setSearch("")}>
-      <Button size="S" variant="secondary" aria-label={`Browse ${title}`}>
-        Browse
-      </Button>
-      <Dialog size="L" isDismissible>
-        <Heading slot="title">{title}</Heading>
-        <Content>
-          <div className={style({ display: "flex", flexDirection: "column", gap: 16 })}>
-            <SearchField
-              aria-label="Search lists"
-              placeholder="Search lists"
-              value={search}
-              onChange={setSearch}
-              styles={style({ width: "full" })}
-            />
-            <Rows empty="Nothing found.">
-              {shown.map((list) => (
-                <ListRow key={list.id} list={list} isEnabled={isEnabled(list)} isOffer />
-              ))}
-            </Rows>
-          </div>
-        </Content>
-      </Dialog>
-    </DialogTrigger>
-  );
-}
-
-function OwnListButton() {
-  const [isOpen, setOpen] = useState(false);
-  const add = useMutation(api.lists.add.mutationOptions(keepLists));
-  return (
-    <>
-      <Button size="S" variant="secondary" onPress={() => setOpen(true)}>
-        Add list
-      </Button>
-      <DialogContainer onDismiss={() => setOpen(false)}>
-        {isOpen && (
-          <FormDialog
-            title="Add your own list"
-            fields={[
-              { name: "name", label: "Name", maxLength: 64 },
-              {
-                name: "address",
-                label: "Address",
-                type: "url",
-                placeholder: "https://example.com/list.txt",
-                description: "One domain per line, or the hosts or adblock format.",
-              },
-            ]}
-            isPending={add.isPending}
-            onSubmit={({ name = "", address = "" }) =>
-              add.mutate({ name, address }, { onSuccess: () => setOpen(false) })
-            }
-          />
-        )}
-      </DialogContainer>
-    </>
-  );
-}
-
-function RefreshButton() {
+  const [open, show] = useState(false),
+    [name, set] = useState(""),
+    [address, url] = useState(""),
+    [search, filter] = useState(""),
+    [active, only] = useState(false);
+  const lists = useSuspenseQuery(api.lists.all.queryOptions());
+  const enabled = useSuspenseQuery(api.settings.get.queryOptions()).data.lists;
+  const enable = useMutation(api.lists.enable.mutationOptions(keepLists)),
+    disable = useMutation(api.lists.disable.mutationOptions(keepLists)),
+    remove = useMutation(api.lists.remove.mutationOptions(keepLists)),
+    add = useMutation(api.lists.add.mutationOptions(keepLists));
   const refresh = useMutation(
     api.lists.refresh.mutationOptions({
-      onSuccess: ({ updated, unchanged, failed }, _input, _result, { client }) => {
-        for (const { id, error } of failed) ToastQueue.negative(`${id} is not updated: ${error}`);
-        if (!failed.length) {
-          ToastQueue.positive(`${updated.length} lists changed, ${unchanged.length} did not`, { timeout: 5000 });
-        }
-        return client.invalidateQueries({ queryKey: api.lists.all.queryKey() });
+      onSuccess: async () => {
+        await lists.refetch();
       },
     }),
   );
+  const busy = enable.isPending || disable.isPending || refresh.isPending || remove.isPending || add.isPending;
+  const shown = lists.data.filter(
+    (l) =>
+      (!active || l.own || enabled.includes(l.id)) &&
+      (l.name + " " + l.description).toLowerCase().includes(search.toLowerCase()),
+  );
   return (
-    <Button variant="secondary" isPending={refresh.isPending} onPress={() => refresh.mutate(undefined)}>
-      Update now
-    </Button>
+    <>
+      <PageHeader
+        title="Blocklists"
+        actions={
+          <div className="tools">
+            <Button
+              variant="secondary"
+              label="Update lists"
+              isLoading={refresh.isPending}
+              isDisabled={busy}
+              onClick={() => refresh.mutate(undefined)}
+            />
+            <Button label="Add list" onClick={() => show(true)} />
+          </div>
+        }
+      />
+      {refresh.data && (
+        <p role="status">
+          {refresh.data.updated.length} updated · {refresh.data.unchanged.length} unchanged{" "}
+          {refresh.data.failed.map((f) => (
+            <span key={f.id}>
+              {f.id} failed — {f.error}
+            </span>
+          ))}
+        </p>
+      )}
+      <div className="tools">
+        <TextInput label="Search lists" value={search} onChange={filter} />
+        <Switch label="Active only" value={active} onChange={only} />
+      </div>
+      {!shown.length && <p>No matching lists.</p>}
+      {["Custom", "Built-in", "Community"].map((group) => {
+        const rows = shown.filter(
+          (l) => (l.own ? "Custom" : l.id.startsWith("native-") ? "Built-in" : "Community") === group,
+        );
+        return (
+          rows.length > 0 && (
+            <Card padding={5} key={group}>
+              <h2>{group}</h2>
+              {rows.map((l) => {
+                const checked = enabled.includes(l.id);
+                return (
+                  <div key={l.id} className="line">
+                    <div className="grow">
+                      <strong>
+                        {l.website.startsWith("https://") ? (
+                          <a href={l.website} target="_blank" rel="noreferrer">
+                            {l.name}
+                          </a>
+                        ) : (
+                          l.name
+                        )}
+                      </strong>
+                      <p>{l.description}</p>
+                      {l.meta && (
+                        <small>
+                          {number(l.meta.count)} entries · {ago(Date.parse(l.meta.updatedAt))}
+                        </small>
+                      )}
+                    </div>
+                    {l.own ? (
+                      <Confirm title={"Remove " + l.name + "?"} run={() => remove.mutate({ id: l.id })}>
+                        This list will stop filtering all devices.
+                      </Confirm>
+                    ) : (
+                      <Switch
+                        label={l.name}
+                        isLabelHidden
+                        value={checked}
+                        isDisabled={busy}
+                        onChange={(v) => (v ? enable : disable).mutate({ id: l.id })}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </Card>
+          )
+        );
+      })}
+      <Dialog isOpen={open} onOpenChange={show} padding={5} width={480}>
+        <DialogHeader title="Add a custom list" onOpenChange={show} />
+        <form
+          className="flow"
+          onSubmit={(e) => {
+            e.preventDefault();
+            add.mutate(
+              { name, address },
+              {
+                onSuccess: () => {
+                  show(false);
+                  set("");
+                  url("");
+                },
+              },
+            );
+          }}
+        >
+          <TextInput label="Name" value={name} onChange={set} />
+          <TextInput label="HTTPS address" value={address} onChange={url} />
+          {add.error && <p role="alert">{add.error.message}</p>}
+          <Button type="submit" label="Add and enable" isLoading={add.isPending} isDisabled={!name || !address} />
+        </form>
+      </Dialog>
+    </>
   );
 }
