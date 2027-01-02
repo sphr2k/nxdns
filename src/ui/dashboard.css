@@ -30,8 +30,6 @@
   letter-spacing: -0.04em;
 }
 .graph {
-  height: 260px;
-  position: relative;
   margin: 20px 0;
 }
 .rank .line {
@@ -47,9 +45,6 @@
 @media (max-width: 700px) {
   .metrics strong {
     font-size: 19px;
-  }
-  .graph {
-    height: 210px;
   }
   .dns .grow {
     flex-basis: 100%;
