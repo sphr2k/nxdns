@@ -78,7 +78,6 @@
 .dns.form-page {
   width: 100%;
   max-width: 680px;
-  margin-inline: auto;
 }
 .device-name {
   padding-block: 8px;
