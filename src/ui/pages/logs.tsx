@@ -1,3 +1,5 @@
+import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
+import { EllipsisHorizontalIcon } from "@heroicons/react/24/outline";
 import { Text } from "@astryxdesign/core/Text";
 import { HStack } from "@astryxdesign/core/Stack";
 import { useState, useDeferredValue } from "react";
@@ -50,15 +52,14 @@ export function LogsPage() {
       key: "domain",
       header: "Domain",
       renderCell: (r) => (
-        <>
-          <Domain name={r.domain} />
+        <Domain name={r.domain}>
           <div title={new Date(r.at).toLocaleString()}>
             <Text color="secondary">
               {r.device} · {ago(r.at)} · {number(r.hits)}×
             </Text>
           </div>
           {isPhone && <Reasons row={r} names={names} />}
-        </>
+        </Domain>
       ),
     },
     ...(isPhone
@@ -74,29 +75,37 @@ export function LogsPage() {
     {
       key: "actions",
       header: <VisuallyHidden>Actions</VisuallyHidden>,
-      width: pixel(144),
+      width: pixel(isPhone ? 64 : 160),
       align: "end",
-      renderCell: (r) =>
-        (
+      renderCell: (r) => {
+        const actions = (
           [
             ["Allow", allow],
             ["Block", deny],
           ] as const
-        ).map(([label, m]) => (
-          <Button
-            key={label}
-            label={label}
-            size="sm"
-            variant="ghost"
-            isDisabled={allow.isPending || deny.isPending}
-            onClick={() =>
-              m.mutate(
-                { domain: r.domain },
-                { onSuccess: () => notify(r.domain + " added to " + label.toLowerCase() + "list") },
-              )
-            }
+        ).map(([label, m]) => ({
+          label,
+          isDisabled: allow.isPending || deny.isPending,
+          onClick: () =>
+            m.mutate(
+              { domain: r.domain },
+              { onSuccess: () => notify(r.domain + " added to " + label.toLowerCase() + "list") },
+            ),
+        }));
+        return isPhone ? (
+          <DropdownMenu
+            button={{
+              label: "Actions for " + r.domain,
+              variant: "ghost",
+              isIconOnly: true,
+              icon: <EllipsisHorizontalIcon width={20} />,
+            }}
+            items={actions}
           />
-        )),
+        ) : (
+          actions.map((action) => <Button key={action.label} {...action} size="sm" variant="ghost" />)
+        );
+      },
     },
   ];
   return (
@@ -121,8 +130,9 @@ export function LogsPage() {
           {notice}
         </Text>
       )}
-      <Card padding={2}>
+      <Card padding={isPhone ? 3 : 5}>
         <Table
+          density="spacious"
           data={Array.from(rows, ([id, row]) => ({ id, ...row }))}
           columns={columns}
           idKey="id"

@@ -31,18 +31,21 @@ function SiteIcon({ domain }: { domain: string }) {
   );
 }
 
-export function Domain({ name }: { name: string }) {
+export function Domain({ name, children }: { name: string; children?: ReactNode }) {
   const root = rootDomain(name);
   const prefix = name.slice(0, -root.length);
   return (
     <HStack align="start" gap={2} className="host">
       <SiteIcon key={root} domain={root} />
-      <span className="host-name">
-        {prefix.match(/[^.]*\./g)?.map((label, i) => (
-          <span key={i}>{label}</span>
-        ))}
-        <span>{root}</span>
-      </span>
+      <VStack gap={1}>
+        <span className="host-name">
+          {prefix.match(/[^.]*\./g)?.map((label, i) => (
+            <span key={i}>{label}</span>
+          ))}
+          <span>{root}</span>
+        </span>
+        {children}
+      </VStack>
     </HStack>
   );
 }
