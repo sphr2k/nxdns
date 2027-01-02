@@ -22,7 +22,6 @@ import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { Selector } from "@astryxdesign/core/Selector";
 import { useTheme } from "next-themes";
 import { access } from "./access";
-import { DevicesPage } from "./pages/devices";
 import { LogsPage } from "./pages/logs";
 import { DomainsPage } from "./pages/domains";
 import { BlocklistsPage } from "./pages/blocklists";
@@ -42,7 +41,6 @@ const client = new QueryClient({
 const navigation = [
   { href: "/analytics", label: "Overview" },
   { href: "/logs", label: "Query log" },
-  { href: "/devices", label: "Devices" },
   { href: "/blocklists", label: "Blocklists" },
   { href: "/rules", label: "Rules" },
   { href: "/settings", label: "Settings" },
@@ -68,9 +66,7 @@ function Frame() {
         navigation={navigation}
         avatar={{ name: user.data || "Account", onClick: () => setOpen(true) }}
       >
-        <section
-          className={["/devices", "/settings", "/rules", "/blocklists"].includes(path) ? "dns form-page" : "dns"}
-        >
+        <section className={["/rules", "/blocklists"].includes(path) ? "dns form-page" : "dns"}>
           <VStack gap={5}>
             {error && (
               <Banner
@@ -106,7 +102,6 @@ const root = createRootRoute({ component: Frame, notFoundComponent: () => <Link 
 const pages = {
   "/": Analytics,
   "/analytics": Analytics,
-  "/devices": DevicesPage,
   "/logs": LogsPage,
   "/blocklists": BlocklistsPage,
   "/rules": DomainsPage,

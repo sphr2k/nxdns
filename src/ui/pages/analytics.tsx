@@ -4,7 +4,11 @@ import { Grid } from "@astryxdesign/core/Grid";
 import { Text, Heading } from "@astryxdesign/core/Text";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { useState } from "react";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { ArrowPathIcon } from "@heroicons/react/24/outline";
+import { Link } from "@tanstack/react-router";
+import { Button } from "@astryxdesign/core/Button";
+import { StatusDot } from "@astryxdesign/core/StatusDot";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Chart, ChartAxis, ChartGrid, area, compactNumber, fullNumber } from "@astryxdesign/charts";
 import "@astryxdesign/charts/charts.css";
 import { Card } from "@astryxdesign/core/Card";
@@ -12,7 +16,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 
 import { PageHeader } from "@sphr2k/app-kit/react";
 
-import { Devices, Domain, LastUpdate } from "../components";
+import { Devices, Domain } from "../components";
 import { api, useReasonNames } from "../api";
 import { number } from "../format";
 import type { Summary } from "../../contract";
@@ -29,9 +33,14 @@ export default function Analytics() {
   const [hours, set] = useState(24),
     [device, choose] = useState("");
   const query = useSuspenseQuery(
-    api.history.summary.queryOptions({ refetchInterval: 60_000, input: { hours, device: device || undefined } }),
+    api.history.summary.queryOptions({
+      refetchInterval: 60_000,
+      staleTime: 90_000,
+      input: { hours, device: device || undefined },
+    }),
   );
   const { data } = query;
+  const freshness = chartStatus(query);
   const names = useReasonNames();
   const points = toPoints(data.series, hours);
   const labelForPeriod = (period: unknown) => points[Number(period)]?.label;
@@ -39,26 +48,32 @@ export default function Analytics() {
     blocked = data.series.reduce((s, x) => s + x.blocked, 0);
   return (
     <>
-      <PageHeader title="Overview" actions={<LastUpdate query={query} />} />
+      <PageHeader title="Overview" actions={<ConnectionStatus />} />
       <HStack wrap="wrap" align="end" gap={3}>
         <Devices value={device} onChange={choose} />
         <Selector label="Last" options={periods} value={String(hours)} onChange={(h) => set(Number(h))} />
       </HStack>
       <Card padding={5}>
-        <Grid columns={3} gap={2} className="metrics">
-          {[
-            ["Queries", number(total)],
-            ["Blocked", number(blocked)],
-            ["Block rate", total ? ((100 * blocked) / total).toFixed(1) + "%" : "—"],
-          ].map(([label, v]) => (
-            <VStack key={label} gap={1}>
-              <Text as="div" display="block" color="secondary">
-                {label}
-              </Text>
-              <strong>{v}</strong>
-            </VStack>
-          ))}
-        </Grid>
+        <div className="chart-summary">
+          <Grid columns={3} gap={2} className="metrics">
+            {[
+              ["Queries", number(total)],
+              ["Blocked", number(blocked)],
+              ["Block rate", total ? ((100 * blocked) / total).toFixed(1) + "%" : "—"],
+            ].map(([label, v]) => (
+              <VStack key={label} gap={1}>
+                <Text as="div" display="block" color="secondary">
+                  {label}
+                </Text>
+                <strong>{v}</strong>
+              </VStack>
+            ))}
+          </Grid>
+          <span className="chart-freshness" role="status">
+            <StatusDot aria-hidden="true" label={freshness.label} variant={freshness.variant} />
+            {freshness.label}
+          </span>
+        </div>
         <div className="graph">
           <Chart
             data={points}
@@ -146,4 +161,73 @@ function toPoints(series: Summary["series"], hours: number) {
     point.blocked += row.blocked;
   }
   return points;
+}
+
+function chartStatus(query: { isRefetchError: boolean; isPaused: boolean; isFetching: boolean; isStale: boolean }) {
+  if (query.isPaused) return { variant: "warning", label: "Paused" } as const;
+  if (query.isFetching) return { variant: "neutral", label: "Updating…" } as const;
+  if (query.isRefetchError) return { variant: "error", label: "Refresh failed" } as const;
+  if (query.isStale) return { variant: "warning", label: "Out of date" } as const;
+  return { variant: "success", label: "Up to date" } as const;
+}
+
+function ConnectionStatus() {
+  const probe = useQuery({ queryKey: ["connection"], queryFn: findConnection, retry: false, refetchOnMount: "always" });
+  const checking = probe.isFetching || probe.isPending;
+  const status = probe.isPaused
+    ? "warning"
+    : checking
+      ? "neutral"
+      : probe.isError
+        ? "warning"
+        : probe.data
+          ? "success"
+          : "error";
+  const message = {
+    neutral: "Checking DNS…",
+    warning: probe.isPaused ? "Check paused" : "Check failed",
+    success: "Using nxdns",
+    error: "nxdns not detected",
+  }[status];
+  return (
+    <div className="connection-check">
+      <span
+        role="status"
+        className="connection-info"
+        title={status === "success" ? "This browser is using nxdns · " + probe.data : undefined}
+      >
+        <StatusDot variant={status} label={message} aria-hidden="true" />
+        {status === "error" ? (
+          <Link to="/settings" title="Check your device profile in Settings">
+            {message}
+          </Link>
+        ) : (
+          message
+        )}
+        {status === "success" && <span className="connection-profile">· {probe.data}</span>}
+      </span>
+      <Button
+        isIconOnly
+        icon={<ArrowPathIcon width={16} aria-hidden="true" />}
+        label="Check again"
+        tooltip="Check this browser’s DNS again"
+        size="sm"
+        variant="ghost"
+        isDisabled={checking && !probe.isPaused}
+        onClick={() => void probe.refetch()}
+      />
+    </div>
+  );
+}
+
+async function findConnection(): Promise<string | null> {
+  // KV can take a moment, so a miss gets a second try with a new name.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const id = crypto.randomUUID();
+    // The name does not exist. Only the lookup matters.
+    await fetch(`https://${id}.nxdns.test/`, { signal: AbortSignal.timeout(5000) }).catch(() => {});
+    const { device } = await api.devices.probe.call({ id });
+    if (device) return device;
+  }
+  return null;
 }
