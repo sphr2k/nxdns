@@ -1,4 +1,4 @@
-import { isRpc, isSignedIn } from "../worker-kit/server";
+import { isRpc, isSignedIn } from "@sphr2k/app-kit/server";
 import { handleRpc } from "./api";
 import { refreshLists } from "./blocklist";
 import { findDevice } from "./devices";

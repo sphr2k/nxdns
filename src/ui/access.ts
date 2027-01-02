@@ -1,6 +1,4 @@
-/** What the user menu needs to know about the login. */
-export interface SignIn {
-  /** Name of the person, or null if it is unknown. */
+interface SignIn {
   user(): Promise<string | null>;
   signOutUrl: string;
 }

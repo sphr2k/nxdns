@@ -1,53 +1,80 @@
-import { ActionButton } from "@react-spectrum/s2/ActionButton";
-import Delete from "@react-spectrum/s2/icons/Delete";
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
-import { Block, Row, Rows } from "../../../worker-kit/react";
-import { api, keepSettings } from "../api";
-import { DomainForm, DomainName } from "../components";
-
-const LISTS = {
-  deny: { text: "Always blocked, with all subdomains.", button: "Block", placeholder: "ads.example.com" },
-  allow: {
-    text: "Never blocked, with all subdomains, even if a blocklist contains them.",
-    button: "Allow",
-    placeholder: "example.com",
-  },
-};
-
-function DomainsPage({ kind }: { kind: "allow" | "deny" }) {
-  const { text, button, placeholder } = LISTS[kind];
-  const { data: settings } = useSuspenseQuery(api.settings.get.queryOptions());
+import { useState } from "react";
+import { useSuspenseQuery, useMutation } from "@tanstack/react-query";
+import { PageHeader } from "@sphr2k/app-kit/react";
+import { Button } from "@astryxdesign/core/Button";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Card } from "@astryxdesign/core/Card";
+import { Badge } from "@astryxdesign/core/Badge";
+import { api, keepSettings, useReasonNames } from "../api";
+import { Domain } from "../components";
+export function DomainsPage({ kind }: { kind: "allow" | "deny" }) {
+  const [domain, set] = useState("");
+  const names = useReasonNames();
+  const entries = useSuspenseQuery(api.settings.get.queryOptions()).data[kind];
   const add = useMutation(api.rules[kind].mutationOptions(keepSettings));
-  return (
-    <Block text={text}>
-      <DomainForm
-        placeholder={placeholder}
-        button={button}
-        isPending={add.isPending}
-        onSubmit={(domain, clear) => add.mutate({ domain }, { onSuccess: clear })}
-      />
-      <Rows empty="No domains yet.">
-        {settings[kind].map((domain) => (
-          <Row key={domain} title={<DomainName domain={domain} />} actions={<RemoveButton domain={domain} />} />
-        ))}
-      </Rows>
-    </Block>
-  );
-}
-
-function RemoveButton({ domain }: { domain: string }) {
   const remove = useMutation(api.rules.remove.mutationOptions(keepSettings));
+  const test = useMutation(api.rules.test.mutationOptions());
+  const result = test.data;
   return (
-    <ActionButton
-      isQuiet
-      aria-label={`Remove ${domain}`}
-      isPending={remove.isPending}
-      onPress={() => remove.mutate({ domain })}
-    >
-      <Delete />
-    </ActionButton>
+    <>
+      <PageHeader title={kind === "allow" ? "Allowlist" : "Denylist"} meta={entries.length} />
+      <Card padding={5}>
+        <form
+          className="tools"
+          onSubmit={(e) => {
+            e.preventDefault();
+            test.mutate({ domain });
+          }}
+        >
+          <TextInput
+            label="Domain"
+            value={domain}
+            onChange={(v) => {
+              set(v);
+              test.reset();
+            }}
+            placeholder="example.org"
+          />
+          <Button type="submit" variant="secondary" label="Check" isDisabled={!domain} isLoading={test.isPending} />
+          <Button
+            label={kind === "allow" ? "Allow domain" : "Block domain"}
+            isDisabled={!domain}
+            isLoading={add.isPending}
+            onClick={() =>
+              add.mutate(
+                { domain },
+                {
+                  onSuccess: () => {
+                    set("");
+                    test.reset();
+                  },
+                },
+              )
+            }
+          />
+        </form>
+        {result && (
+          <div className="line" role="status">
+            <Domain name={result.domain} />
+            <Badge label={result.blocked ? "Blocked" : "Allowed"} variant={result.blocked ? "error" : "success"} />
+            {result.rule} {names(result.reasons)}
+          </div>
+        )}
+      </Card>
+      <Card padding={5}>
+        {entries.length === 0 && <p>No custom rules yet.</p>}
+        {entries.map((d) => (
+          <div className="line" key={d}>
+            <Domain name={d} />
+            <Button
+              label="Remove"
+              variant="ghost"
+              isDisabled={remove.isPending}
+              onClick={() => remove.mutate({ domain: d }, { onSuccess: () => test.reset() })}
+            />
+          </div>
+        ))}
+      </Card>
+    </>
   );
 }
-
-export const DenylistPage = () => <DomainsPage kind="deny" />;
-export const AllowlistPage = () => <DomainsPage kind="allow" />;

@@ -1,0 +1,93 @@
+import { chromium } from "playwright-core";
+const browser = await chromium.launch({ executablePath: process.env.CHROME });
+const now = Math.floor(Date.now() / 3600000);
+const hits = [
+  { name: "example.org", hits: 320 },
+  { name: "images.example.org", hits: 219 },
+];
+const fixtures = {
+  "devices/all": [{ name: "macbook", key: "test-key" }],
+  "devices/probe": { device: "macbook" },
+  "lists/all": [
+    { name: "Example filter", id: "demo", description: "Tracking protection", website: "", own: false, meta: null },
+  ],
+  "settings/get": {
+    lists: ["demo"],
+    allow: ["docs.example.org"],
+    deny: ["ads.example.org"],
+    upstream: "quad9",
+    blockMode: "null-ip",
+  },
+  "history/summary": {
+    series: Array.from({ length: 24 }, (_, i) => ({
+      hour: now - 23 + i,
+      total: Math.round(310 + 110 * Math.sin(i) + i * 4),
+      blocked: 32 + i,
+    })),
+    allowed: hits,
+    blocked: hits,
+    roots: hits,
+    devices: [{ name: "macbook", hits: 501 }],
+    reasons: [{ name: "demo", hits: 52 }],
+  },
+  "history/page": {
+    rows: [
+      { domain: "ads.example.org", device: "macbook", at: Date.now(), blocked: true, hits: 23, reasons: ["demo"] },
+    ],
+    next: null,
+  },
+};
+let fails = 0;
+for (const colorScheme of ["light", "dark"])
+  for (const width of [1280, 390]) {
+    const p = await browser.newPage({ colorScheme, viewport: { width, height: 900 } });
+    p.on("pageerror", (e) => {
+      console.log("error", e.message.slice(0, 200));
+      fails++;
+    });
+    await p.route("**/*", async (r) => {
+      const { pathname: path } = new URL(r.request().url());
+      if (path.startsWith("/rpc/")) return r.fulfill({ json: { json: fixtures[path.slice(5)] } });
+      if (path.startsWith("/cdn-cgi/")) return r.fulfill({ json: { name: "Alex" } });
+      if (path.startsWith("/assets/"))
+        return r.fulfill({ path: ".cloudflare/output/v1/workers/default/assets" + path });
+      if (path.includes("icon") || r.request().url().includes("nxdns.test")) return r.abort();
+      return r.fulfill({ path: ".cloudflare/output/v1/workers/default/assets/index.html" });
+    });
+    for (const [path, label] of Object.entries({
+      analytics: "Queries",
+      logs: "ads.example.org",
+      devices: "Set up",
+      blocklists: "Example filter",
+      allowlist: "docs.example.org",
+      denylist: "ads.example.org",
+      settings: "DNS resolution",
+    })) {
+      await p.goto("https://dashboard.test/" + path);
+      try {
+        await p.getByText(label, { exact: true }).first().waitFor({ timeout: 2600 });
+        if (path === "devices") {
+          await p.getByText("Set up").click();
+          await p.getByText("Copy address").waitFor({ timeout: 1400 });
+        }
+        if (path === "blocklists") {
+          await p.getByText("Add list", { exact: true }).first().click();
+          await p.getByText("HTTPS address").first().waitFor({ timeout: 1400 });
+        }
+        if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) {
+          console.log("overflow", path, width);
+          fails++;
+        }
+      } catch {
+        console.log(path, width, (await p.locator("body").innerText()).slice(0, 165));
+        fails++;
+      }
+      if (process.env.SCREENSHOTS) await p.evaluate(() => document.fonts.ready.then(() => true));
+      if (process.env.SCREENSHOTS)
+        await p.screenshot({ path: process.env.SCREENSHOTS + "/" + path + width + colorScheme + ".png" });
+    }
+    await p.close();
+  }
+await browser.close();
+console.log({ fails });
+if (fails) process.exitCode = 1;

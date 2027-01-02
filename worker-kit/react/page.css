@@ -1,9 +1,0 @@
-/* What the styles of React Spectrum leave to the page. */
-body {
-  margin: 0;
-}
-
-/* Lets the sidebar move between the width of its entries and that of its icons. */
-:root {
-  interpolate-size: allow-keywords;
-}
