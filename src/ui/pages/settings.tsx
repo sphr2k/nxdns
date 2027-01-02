@@ -1,3 +1,5 @@
+import { Heading } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/Stack";
 import { useSuspenseQuery, useMutation } from "@tanstack/react-query";
 import { PageHeader } from "@sphr2k/app-kit/react";
 import { Card } from "@astryxdesign/core/Card";
@@ -22,8 +24,8 @@ export function SettingsPage() {
     <>
       <PageHeader title="Settings" />
       <Card padding={5}>
-        <div className="flow">
-          <h2>DNS resolution</h2>
+        <VStack gap={5}>
+          <Heading level={2}>DNS resolution</Heading>
           <Selector
             label="Upstream resolver"
             options={UPSTREAMS}
@@ -41,7 +43,7 @@ export function SettingsPage() {
           <span role="status">
             {save.isPending ? "Saving…" : save.isSuccess ? "Saved" : "Changes apply to all devices."}
           </span>
-        </div>
+        </VStack>
       </Card>
     </>
   );

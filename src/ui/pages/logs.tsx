@@ -1,3 +1,5 @@
+import { Text } from "@astryxdesign/core/Text";
+import { HStack } from "@astryxdesign/core/Stack";
 import { useState, useDeferredValue } from "react";
 import { useSuspenseInfiniteQuery, useMutation } from "@tanstack/react-query";
 import { PageHeader } from "@sphr2k/app-kit/react";
@@ -50,9 +52,11 @@ export function LogsPage() {
       renderCell: (r) => (
         <>
           <Domain name={r.domain} />
-          <small title={new Date(r.at).toLocaleString()}>
-            {r.device} · {ago(r.at)} · {number(r.hits)}×
-          </small>
+          <div title={new Date(r.at).toLocaleString()}>
+            <Text color="secondary">
+              {r.device} · {ago(r.at)} · {number(r.hits)}×
+            </Text>
+          </div>
           {isPhone && <Reasons row={r} names={names} />}
         </>
       ),
@@ -108,7 +112,7 @@ export function LogsPage() {
           />
         }
       />
-      <div className="tools">
+      <HStack wrap="wrap" align="end" gap={3}>
         <TextInput label="Search domains" value={text} onChange={set} />
         <Devices value={device} onChange={pick} />
         <Switch label="Blocked only" value={blocked} onChange={filter} />
@@ -118,8 +122,12 @@ export function LogsPage() {
           isDisabled={query.data.pages.length > 1}
           onChange={live}
         />
-      </div>
-      {notice && <p role="status">{notice}</p>}
+      </HStack>
+      {notice && (
+        <Text as="div" color="secondary" role="status">
+          {notice}
+        </Text>
+      )}
       <Card padding={2}>
         <Table
           data={Array.from(rows, ([id, row]) => ({ id, ...row }))}
@@ -141,8 +149,8 @@ export function LogsPage() {
 /** What has blocked a query. Most are allowed and say nothing, unless the allowlist is the reason. */
 const Reasons = ({ row, names }: { row: LogRow; names: (reasons: string[]) => string }) =>
   row.reasons.length > 0 && (
-    <span className="reasons">
+    <HStack align="center" gap={2}>
       <StatusDot variant={row.blocked ? "error" : "success"} label={row.blocked ? "Blocked by" : "Allowed by"} />
       {names(row.reasons)}
-    </span>
+    </HStack>
   );

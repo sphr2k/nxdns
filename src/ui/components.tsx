@@ -1,3 +1,4 @@
+import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { useState, type ReactNode } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Selector } from "@astryxdesign/core/Selector";
@@ -8,7 +9,7 @@ import { rootDomain } from "../root-domain";
 import { isDarkImage } from "./icon-tone";
 export function Domain({ name }: { name: string }) {
   return (
-    <span className="host">
+    <HStack align="center" gap={2} wrap="wrap" className="host">
       <img
         alt=""
         width="18"
@@ -23,7 +24,7 @@ export function Domain({ name }: { name: string }) {
         }}
       />
       {name}
-    </span>
+    </HStack>
   );
 }
 export function Devices({ value, onChange }: { value: string; onChange: (s: string) => void }) {
@@ -44,9 +45,9 @@ export function Confirm({ title, children, run }: { title: string; children: Rea
       <Button label="Remove" variant="ghost" onClick={() => set(true)} />
       <Dialog padding={5} width={440} isOpen={open} onOpenChange={set}>
         <DialogHeader title={title} onOpenChange={set} />
-        <div className="flow">
+        <VStack gap={5}>
           {children}
-          <div className="tools">
+          <HStack wrap="wrap" align="end" gap={3}>
             <Button variant="secondary" label="Cancel" onClick={() => set(false)} />
             <Button
               variant="destructive"
@@ -56,8 +57,8 @@ export function Confirm({ title, children, run }: { title: string; children: Rea
                 run();
               }}
             />
-          </div>
-        </div>
+          </HStack>
+        </VStack>
       </Dialog>
     </>
   );

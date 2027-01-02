@@ -1,10 +1,12 @@
+import { Text, Heading } from "@astryxdesign/core/Text";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { CodeBlock } from "@astryxdesign/core/CodeBlock";
 import { Collapsible, CollapsibleGroup } from "@astryxdesign/core/Collapsible";
-import { HStack } from "@astryxdesign/core/HStack";
+
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { PageHeader } from "@sphr2k/app-kit/react";
 import type { Device } from "../../contract";
@@ -33,16 +35,18 @@ export function DevicesPage() {
     <>
       <PageHeader title="Devices" meta={data.length} />
       <Card padding={5}>
-        <div className="line">
+        <HStack wrap="wrap" align="center" justify="between" gap={3} className="line">
           <div>
-            <small>This browser</small>
-            <h2>
+            <Text as="div" color="secondary">
+              This browser
+            </Text>
+            <Heading level={2}>
               {probe.isFetching
                 ? "Checking connection…"
                 : probe.error
                   ? "Connection check failed"
                   : probe.data || "No nxdns connection detected"}
-            </h2>
+            </Heading>
           </div>
           <Button
             label="Check again"
@@ -50,20 +54,25 @@ export function DevicesPage() {
             isDisabled={probe.isFetching}
             onClick={() => void probe.refetch()}
           />
-        </div>
+        </HStack>
       </Card>
       <form
-        className="tools"
         onSubmit={(e) => {
           e.preventDefault();
           add.mutate({ name });
         }}
       >
-        <TextInput label="New device" value={name} onChange={set} placeholder="e.g. home-router" />
-        <Button label="Add device" type="submit" isLoading={add.isPending} isDisabled={!name.trim()} />
+        <HStack wrap="wrap" align="end" gap={3}>
+          <TextInput label="New device" value={name} onChange={set} placeholder="e.g. home-router" />
+          <Button label="Add device" type="submit" isLoading={add.isPending} isDisabled={!name.trim()} />
+        </HStack>
       </form>
       <Card padding={4}>
-        {!data.length && <p>No devices yet.</p>}
+        {!data.length && (
+          <Text as="div" color="secondary">
+            No devices yet.
+          </Text>
+        )}
         <CollapsibleGroup
           type="single"
           hasDividers
@@ -95,15 +104,17 @@ function Setup({ device, children }: { device: Device; children: ReactNode }) {
       () => set("Clipboard unavailable"),
     );
   return (
-    <div className="flow">
-      <p>Keep this address private. New devices may take a minute to connect.</p>
+    <VStack gap={5}>
+      <Text as="div" color="secondary">
+        Keep this address private. New devices may take a minute to connect.
+      </Text>
       <CodeBlock title="DNS over HTTPS" code={location.origin + "/dns-query/" + device.key} width="100%" isWrapped />
       <HStack gap={2} wrap="wrap">
         <Button variant="primary" label="Install Apple profile" href={profile} />
         <Button variant="secondary" label={label} onClick={() => void copy()} />
         {children}
       </HStack>
-    </div>
+    </VStack>
   );
 }
 async function findConnection(): Promise<string | null> {

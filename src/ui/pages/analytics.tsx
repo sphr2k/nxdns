@@ -1,3 +1,8 @@
+import { Collapsible } from "@astryxdesign/core/Collapsible";
+import { useMediaQuery } from "@astryxdesign/core/hooks";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Text, Heading } from "@astryxdesign/core/Text";
+import { HStack } from "@astryxdesign/core/Stack";
 import { useState, useEffect, useRef } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Chart } from "chart.js/auto";
@@ -15,6 +20,7 @@ const periods = [6, 24, 168, 720, 2160].map((h, i) => ({
   label: ["6 hours", "24 hours", "7 days", "30 days", "90 days"][i],
 }));
 export default function Analytics() {
+  const narrow = useMediaQuery("(max-width: 700px)");
   const [hours, set] = useState(24),
     [device, choose] = useState("");
   const { data, refetch, isFetching } = useSuspenseQuery(
@@ -67,39 +73,40 @@ export default function Analytics() {
         title="Overview"
         actions={<Button variant="secondary" label="Refresh" isLoading={isFetching} onClick={() => void refetch()} />}
       />
-      <div className="tools">
+      <HStack wrap="wrap" align="end" gap={3}>
         <Devices value={device} onChange={choose} />
         <Selector label="Last" options={periods} value={String(hours)} onChange={(h) => set(Number(h))} />
-      </div>
+      </HStack>
       <Card padding={5}>
-        <div className="metrics">
+        <Grid columns={3} gap={2} className="metrics">
           {[
             ["Queries", number(total)],
             ["Blocked", number(blocked)],
             ["Block rate", total ? ((100 * blocked) / total).toFixed(1) + "%" : "—"],
           ].map(([label, v]) => (
             <div key={label}>
-              <small>{label}</small>
+              <Text as="div" color="secondary">
+                {label}
+              </Text>
               <strong>{v}</strong>
             </div>
           ))}
-        </div>
+        </Grid>
         <div className="graph">
           <canvas role="img" aria-label="All and blocked queries over time" ref={graph} />
         </div>
-        <details>
-          <summary>Query counts by period</summary>
+        <Collapsible trigger="Query counts by period">
           {toPoints(data.series, hours).map((p, i) => (
-            <div className="line" key={i}>
+            <HStack wrap="wrap" align="center" justify="between" gap={3} className="line" key={i}>
               {p.label}
               <span>
                 {number(p.total)} queries · {number(p.blocked)} blocked
               </span>
-            </div>
+            </HStack>
           ))}
-        </details>
+        </Collapsible>
       </Card>
-      <div className="split">
+      <Grid columns={narrow ? 1 : 2} gap={5}>
         {(
           [
             ["Blocked domains", "blocked"],
@@ -110,20 +117,24 @@ export default function Analytics() {
           ] as const
         ).map(([title, k]) => (
           <Card key={k} padding={5}>
-            <h2>{title}</h2>
-            {!data[k].length && <p>No queries in this period.</p>}
+            <Heading level={2}>{title}</Heading>
+            {!data[k].length && (
+              <Text as="div" color="secondary">
+                No queries in this period.
+              </Text>
+            )}
             {data[k].map(({ name, hits }) => (
               <div className="rank" key={name}>
-                <div className="line">
+                <HStack wrap="wrap" align="center" justify="between" gap={3} className="line">
                   {k === "reasons" ? names([name]) : k === "devices" ? name : <Domain name={name} />}
                   <b>{number(hits)}</b>
-                </div>
+                </HStack>
                 <i style={{ width: (100 * hits) / Math.max(1, ...data[k].map((r) => r.hits)) + "%" }} />
               </div>
             ))}
           </Card>
         ))}
-      </div>
+      </Grid>
     </>
   );
 }

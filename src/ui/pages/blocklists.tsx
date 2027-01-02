@@ -1,3 +1,6 @@
+import { Banner } from "@astryxdesign/core/Banner";
+import { Text, Heading } from "@astryxdesign/core/Text";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { useState } from "react";
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { PageHeader } from "@sphr2k/app-kit/react";
@@ -39,7 +42,7 @@ export function BlocklistsPage() {
       <PageHeader
         title="Blocklists"
         actions={
-          <div className="tools">
+          <HStack wrap="wrap" align="end" gap={3}>
             <Button
               variant="secondary"
               label="Update lists"
@@ -48,24 +51,28 @@ export function BlocklistsPage() {
               onClick={() => refresh.mutate(undefined)}
             />
             <Button label="Add list" onClick={() => show(true)} />
-          </div>
+          </HStack>
         }
       />
       {refresh.data && (
-        <p role="status">
+        <Text as="div" color="secondary" role="status">
           {refresh.data.updated.length} updated · {refresh.data.unchanged.length} unchanged{" "}
           {refresh.data.failed.map((f) => (
             <span key={f.id}>
               {f.id} failed — {f.error}
             </span>
           ))}
-        </p>
+        </Text>
       )}
-      <div className="tools">
+      <HStack wrap="wrap" align="end" gap={3}>
         <TextInput label="Search lists" value={search} onChange={filter} />
         <Switch label="Active only" value={active} onChange={only} />
-      </div>
-      {!shown.length && <p>No matching lists.</p>}
+      </HStack>
+      {!shown.length && (
+        <Text as="div" color="secondary">
+          No matching lists.
+        </Text>
+      )}
       {["Custom", "Built-in", "Community"].map((group) => {
         const rows = shown.filter(
           (l) => (l.own ? "Custom" : l.id.startsWith("native-") ? "Built-in" : "Community") === group,
@@ -73,11 +80,11 @@ export function BlocklistsPage() {
         return (
           rows.length > 0 && (
             <Card padding={5} key={group}>
-              <h2>{group}</h2>
+              <Heading level={2}>{group}</Heading>
               {rows.map((l) => {
                 const checked = enabled.includes(l.id);
                 return (
-                  <div key={l.id} className="line">
+                  <HStack wrap="wrap" align="center" justify="between" gap={3} className="line" key={l.id}>
                     <div className="grow">
                       <strong>
                         {l.website.startsWith("https://") ? (
@@ -88,11 +95,13 @@ export function BlocklistsPage() {
                           l.name
                         )}
                       </strong>
-                      <p>{l.description}</p>
+                      <Text as="div" color="secondary">
+                        {l.description}
+                      </Text>
                       {l.meta && (
-                        <small>
+                        <Text as="div" color="secondary">
                           {number(l.meta.count)} entries · {ago(Date.parse(l.meta.updatedAt))}
-                        </small>
+                        </Text>
                       )}
                     </div>
                     {l.own ? (
@@ -108,7 +117,7 @@ export function BlocklistsPage() {
                         onChange={(v) => (v ? enable : disable).mutate({ id: l.id })}
                       />
                     )}
-                  </div>
+                  </HStack>
                 );
               })}
             </Card>
@@ -118,7 +127,6 @@ export function BlocklistsPage() {
       <Dialog isOpen={open} onOpenChange={show} padding={5} width={480}>
         <DialogHeader title="Add a custom list" onOpenChange={show} />
         <form
-          className="flow"
           onSubmit={(e) => {
             e.preventDefault();
             add.mutate(
@@ -133,10 +141,12 @@ export function BlocklistsPage() {
             );
           }}
         >
-          <TextInput label="Name" value={name} onChange={set} />
-          <TextInput label="HTTPS address" value={address} onChange={url} />
-          {add.error && <p role="alert">{add.error.message}</p>}
-          <Button type="submit" label="Add and enable" isLoading={add.isPending} isDisabled={!name || !address} />
+          <VStack gap={5}>
+            <TextInput label="Name" value={name} onChange={set} />
+            <TextInput label="HTTPS address" value={address} onChange={url} />
+            {add.error && <Banner role="alert" status="error" title={add.error.message} />}
+            <Button type="submit" label="Add and enable" isLoading={add.isPending} isDisabled={!name || !address} />
+          </VStack>
         </form>
       </Dialog>
     </>
