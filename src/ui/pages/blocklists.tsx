@@ -55,7 +55,7 @@ export function BlocklistsPage() {
         }
       />
       {refresh.data && (
-        <Text as="div" color="secondary" role="status">
+        <Text as="div" display="block" color="secondary" role="status">
           {refresh.data.updated.length} updated · {refresh.data.unchanged.length} unchanged{" "}
           {refresh.data.failed.map((f) => (
             <span key={f.id}>
@@ -69,7 +69,7 @@ export function BlocklistsPage() {
         <Switch label="Active only" value={active} onChange={only} />
       </HStack>
       {!shown.length && (
-        <Text as="div" color="secondary">
+        <Text as="div" display="block" color="secondary">
           No matching lists.
         </Text>
       )}
@@ -95,11 +95,11 @@ export function BlocklistsPage() {
                           l.name
                         )}
                       </strong>
-                      <Text as="div" color="secondary">
+                      <Text as="div" display="block" color="secondary">
                         {l.description}
                       </Text>
                       {l.meta && (
-                        <Text as="div" color="secondary">
+                        <Text as="div" display="block" color="secondary">
                           {number(l.meta.count)} entries · {ago(Date.parse(l.meta.updatedAt))}
                         </Text>
                       )}

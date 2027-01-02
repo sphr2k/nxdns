@@ -19,10 +19,16 @@
   min-width: 0;
 }
 .host {
+  min-width: 0;
   font-weight: 550;
   overflow-wrap: anywhere;
 }
+.rank b,
 .host img {
+  flex: none;
+}
+.host img {
+  margin-top: 2px;
   border-radius: 4px;
 }
 .metrics strong {

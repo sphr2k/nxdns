@@ -1,5 +1,5 @@
 import { HStack, VStack } from "@astryxdesign/core/Stack";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
@@ -9,7 +9,7 @@ import { rootDomain } from "../root-domain";
 import { isDarkImage } from "./icon-tone";
 export function Domain({ name }: { name: string }) {
   return (
-    <HStack align="center" gap={2} wrap="wrap" className="host">
+    <HStack align="start" gap={2} className="host">
       <img
         alt=""
         width="18"
@@ -23,7 +23,18 @@ export function Domain({ name }: { name: string }) {
           e.currentTarget.hidden = true;
         }}
       />
-      {name}
+      <span>
+        {name.split(".").map((part, i) => (
+          <Fragment key={i}>
+            {i > 0 && (
+              <>
+                .<wbr />
+              </>
+            )}
+            {part}
+          </Fragment>
+        ))}
+      </span>
     </HStack>
   );
 }

@@ -37,7 +37,7 @@ export function DevicesPage() {
       <Card padding={5}>
         <HStack wrap="wrap" align="center" justify="between" gap={3} className="line">
           <div>
-            <Text as="div" color="secondary">
+            <Text as="div" display="block" color="secondary">
               This browser
             </Text>
             <Heading level={2}>
@@ -69,7 +69,7 @@ export function DevicesPage() {
       </form>
       <Card padding={4}>
         {!data.length && (
-          <Text as="div" color="secondary">
+          <Text as="div" display="block" color="secondary">
             No devices yet.
           </Text>
         )}
@@ -105,7 +105,7 @@ function Setup({ device, children }: { device: Device; children: ReactNode }) {
     );
   return (
     <VStack gap={5}>
-      <Text as="div" color="secondary">
+      <Text as="div" display="block" color="secondary">
         Keep this address private. New devices may take a minute to connect.
       </Text>
       <CodeBlock title="DNS over HTTPS" code={location.origin + "/dns-query/" + device.key} width="100%" isWrapped />

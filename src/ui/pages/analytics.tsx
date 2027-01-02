@@ -2,7 +2,7 @@ import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { useMediaQuery } from "@astryxdesign/core/hooks";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Text, Heading } from "@astryxdesign/core/Text";
-import { HStack } from "@astryxdesign/core/Stack";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { useState } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Chart, ChartAxis, ChartGrid, area, compactNumber, fullNumber } from "@astryxdesign/charts";
@@ -17,8 +17,8 @@ import { api, useReasonNames } from "../api";
 import { number } from "../format";
 import type { Summary } from "../../contract";
 const series = [
-  area("total", { label: "All queries", stroke: true, opacity: 0.14, formatValue: fullNumber() }),
-  area("blocked", { label: "Blocked", stroke: true, opacity: 0.14, formatValue: fullNumber() }),
+  area("total", { label: "All queries", curve: "monotone", stroke: true, opacity: 0.14, formatValue: fullNumber() }),
+  area("blocked", { label: "Blocked", curve: "monotone", stroke: true, opacity: 0.14, formatValue: fullNumber() }),
 ];
 const periods = [6, 24, 168, 720, 2160].map((h, i) => ({
   value: String(h),
@@ -53,12 +53,12 @@ export default function Analytics() {
             ["Blocked", number(blocked)],
             ["Block rate", total ? ((100 * blocked) / total).toFixed(1) + "%" : "—"],
           ].map(([label, v]) => (
-            <div key={label}>
-              <Text as="div" color="secondary">
+            <VStack key={label} gap={1}>
+              <Text as="div" display="block" color="secondary">
                 {label}
               </Text>
               <strong>{v}</strong>
-            </div>
+            </VStack>
           ))}
         </Grid>
         <div className="graph">
@@ -73,14 +73,14 @@ export default function Analytics() {
             axes={
               <>
                 <ChartAxis position="left" formatTick={compactNumber} />
-                <ChartAxis position="bottom" maxTicks={narrow ? 4 : 8} formatTick={labelForPeriod} />
+                <ChartAxis position="bottom" showTicks maxTicks={narrow ? 4 : 8} formatTick={labelForPeriod} />
               </>
             }
             legend
             tooltip
           />
         </div>
-        <Collapsible trigger="Query counts by period">
+        <Collapsible defaultIsOpen={false} trigger="Query counts by period">
           {points.map((p, i) => (
             <HStack wrap="wrap" align="center" justify="between" gap={3} className="line" key={i}>
               {p.label}
@@ -104,14 +104,18 @@ export default function Analytics() {
           <Card key={k} padding={5}>
             <Heading level={2}>{title}</Heading>
             {!data[k].length && (
-              <Text as="div" color="secondary">
+              <Text as="div" display="block" color="secondary">
                 No queries in this period.
               </Text>
             )}
             {data[k].map(({ name, hits }) => (
               <div className="rank" key={name}>
-                <HStack wrap="wrap" align="center" justify="between" gap={3} className="line">
-                  {k === "reasons" ? names([name]) : k === "devices" ? name : <Domain name={name} />}
+                <HStack align="start" justify="between" gap={3} className="line">
+                  {k === "reasons" || k === "devices" ? (
+                    <span>{k === "reasons" ? names([name]) : name}</span>
+                  ) : (
+                    <Domain name={name} />
+                  )}
                   <b>{number(hits)}</b>
                 </HStack>
                 <i style={{ width: (100 * hits) / Math.max(1, ...data[k].map((r) => r.hits)) + "%" }} />
@@ -127,7 +131,10 @@ function toPoints(series: Summary["series"], hours: number) {
   const daily = hours > 48;
   const size = daily ? 24 : 1;
   const now = Math.floor(Date.now() / 3_600_000);
-  const format = new Intl.DateTimeFormat("en", daily ? { day: "numeric", month: "short" } : { timeStyle: "short" });
+  const format = new Intl.DateTimeFormat(
+    "en",
+    daily ? { day: "numeric", month: "short" } : { hour: "2-digit", minute: "2-digit", hourCycle: "h23" },
+  );
   const points = Array.from({ length: hours / size }, (_, i) => ({
     period: String(i),
     label: format.format((now - (hours / size - 1 - i) * size) * 3_600_000),

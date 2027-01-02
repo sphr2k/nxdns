@@ -124,7 +124,7 @@ export function LogsPage() {
         />
       </HStack>
       {notice && (
-        <Text as="div" color="secondary" role="status">
+        <Text as="div" display="block" color="secondary" role="status">
           {notice}
         </Text>
       )}

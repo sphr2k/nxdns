@@ -66,7 +66,7 @@ export function DomainsPage({ kind }: { kind: "allow" | "deny" }) {
       </Card>
       <Card padding={5}>
         {entries.length === 0 && (
-          <Text as="div" color="secondary">
+          <Text as="div" display="block" color="secondary">
             No custom rules yet.
           </Text>
         )}
