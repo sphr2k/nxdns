@@ -36,6 +36,15 @@ const fixtures = {
   "history/page": {
     rows: [
       { domain: "ads.example.org", device: "macbook", at: Date.now(), blocked: true, hits: 23, reasons: ["demo"] },
+      { domain: "www.example.org", device: "iphone", at: Date.now(), blocked: false, hits: 1, reasons: [] },
+      {
+        domain: "sync-alb-152764135.us-west-2.elb.example.org",
+        device: "macbook",
+        at: Date.now() - 6e5,
+        blocked: false,
+        hits: 2,
+        reasons: ["allowlist"],
+      },
     ],
     next: null,
   },

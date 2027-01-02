@@ -1,11 +1,15 @@
 import { useState, useDeferredValue } from "react";
 import { useSuspenseInfiniteQuery, useMutation } from "@tanstack/react-query";
 import { PageHeader } from "@sphr2k/app-kit/react";
-import { Badge } from "@astryxdesign/core/Badge";
 import { Card } from "@astryxdesign/core/Card";
 import { Button } from "@astryxdesign/core/Button";
+import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Switch } from "@astryxdesign/core/Switch";
+import { Table, pixel, type TableColumn } from "@astryxdesign/core/Table";
 import { TextInput } from "@astryxdesign/core/TextInput";
+import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
+import { useMediaQuery } from "@astryxdesign/core/hooks";
+import type { LogRow } from "../../contract";
 import { api, keepSettings, useReasonNames } from "../api";
 import { Domain, Devices } from "../components";
 import { number, ago } from "../format";
@@ -38,6 +42,59 @@ export function LogsPage() {
   const allow = useMutation(api.rules.allow.mutationOptions(keepSettings)),
     deny = useMutation(api.rules.deny.mutationOptions(keepSettings));
   const [notice, notify] = useState("");
+  const isPhone = useMediaQuery("(max-width: 700px)");
+  const columns: TableColumn<LogRow & { id: string }>[] = [
+    {
+      key: "domain",
+      header: "Domain",
+      renderCell: (r) => (
+        <>
+          <Domain name={r.domain} />
+          <small title={new Date(r.at).toLocaleString()}>
+            {r.device} · {ago(r.at)} · {number(r.hits)}×
+          </small>
+          {isPhone && <Reasons row={r} names={names} />}
+        </>
+      ),
+    },
+    ...(isPhone
+      ? []
+      : [
+          {
+            key: "reasons",
+            header: "Blocked by",
+            width: pixel(260),
+            renderCell: (r: LogRow) => <Reasons row={r} names={names} />,
+          },
+        ]),
+    {
+      key: "actions",
+      header: <VisuallyHidden>Actions</VisuallyHidden>,
+      width: pixel(144),
+      align: "end",
+      renderCell: (r) =>
+        (
+          [
+            ["Allow", allow],
+            ["Block", deny],
+          ] as const
+        ).map(([label, m]) => (
+          <Button
+            key={label}
+            label={label}
+            size="sm"
+            variant="ghost"
+            isDisabled={allow.isPending || deny.isPending}
+            onClick={() =>
+              m.mutate(
+                { domain: r.domain },
+                { onSuccess: () => notify(r.domain + " added to " + label.toLowerCase() + "list") },
+              )
+            }
+          />
+        )),
+    },
+  ];
   return (
     <>
       <PageHeader
@@ -63,40 +120,13 @@ export function LogsPage() {
         />
       </div>
       {notice && <p role="status">{notice}</p>}
-      <Card padding={4}>
-        {!rows.size && <p>No matching queries.</p>}
-        {Array.from(rows, ([key, r]) => (
-          <div key={key} className="line">
-            <div className="grow">
-              <Domain name={r.domain} />
-              <small title={new Date(r.at).toLocaleString()}>
-                {r.device} · {ago(r.at)} · {number(r.hits)}× {names(r.reasons)}
-              </small>
-            </div>
-            <Badge label={r.blocked ? "Blocked" : "Allowed"} variant={r.blocked ? "error" : "success"} />
-            <div className="tools">
-              {(
-                [
-                  ["Allow", allow],
-                  ["Block", deny],
-                ] as const
-              ).map(([label, m]) => (
-                <Button
-                  key={label}
-                  label={label}
-                  variant="ghost"
-                  isDisabled={allow.isPending || deny.isPending}
-                  onClick={() =>
-                    m.mutate(
-                      { domain: r.domain },
-                      { onSuccess: () => notify(r.domain + " added to " + label.toLowerCase() + "list") },
-                    )
-                  }
-                />
-              ))}
-            </div>
-          </div>
-        ))}
+      <Card padding={2}>
+        <Table
+          data={Array.from(rows, ([id, row]) => ({ id, ...row }))}
+          columns={columns}
+          idKey="id"
+          emptyState="No matching queries."
+        />
       </Card>
       {query.hasNextPage && (
         <Button
@@ -108,3 +138,11 @@ export function LogsPage() {
     </>
   );
 }
+/** What has blocked a query. Most are allowed and say nothing, unless the allowlist is the reason. */
+const Reasons = ({ row, names }: { row: LogRow; names: (reasons: string[]) => string }) =>
+  row.reasons.length > 0 && (
+    <span className="reasons">
+      <StatusDot variant={row.blocked ? "error" : "success"} label={row.blocked ? "Blocked by" : "Allowed by"} />
+      {names(row.reasons)}
+    </span>
+  );
