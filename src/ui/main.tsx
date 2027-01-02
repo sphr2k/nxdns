@@ -38,16 +38,12 @@ const client = new QueryClient({
   mutationCache: new MutationCache({ onError: report }),
   defaultOptions: { queries: { retry: (n, e) => !(e instanceof SignedOutError) && n < 1, staleTime: 15000 } },
 });
-const filters = [
-  { href: "/blocklists", label: "Blocklists" },
-  { href: "/allowlist", label: "Allowlist" },
-  { href: "/denylist", label: "Denylist" },
-];
 const navigation = [
   { href: "/analytics", label: "Overview" },
   { href: "/logs", label: "Query log" },
   { href: "/devices", label: "Devices" },
-  { label: "Filtering", items: filters },
+  { href: "/blocklists", label: "Blocklists" },
+  { href: "/rules", label: "Rules" },
   { href: "/settings", label: "Settings" },
 ];
 function Frame() {
@@ -70,7 +66,9 @@ function Frame() {
         navigation={navigation}
         avatar={{ name: user.data || "Account", onClick: () => setOpen(true) }}
       >
-        <section className="dns">
+        <section
+          className={["/devices", "/settings", "/rules", "/blocklists"].includes(path) ? "dns form-page" : "dns"}
+        >
           <VStack gap={5}>
             {error && (
               <Banner
@@ -109,8 +107,7 @@ const pages = {
   "/devices": DevicesPage,
   "/logs": LogsPage,
   "/blocklists": BlocklistsPage,
-  "/allowlist": () => <DomainsPage kind="allow" />,
-  "/denylist": () => <DomainsPage kind="deny" />,
+  "/rules": DomainsPage,
   "/settings": SettingsPage,
 };
 const router = createRouter({
