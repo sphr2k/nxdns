@@ -11,6 +11,10 @@ const fixtures = {
     { name: "macbook", key: "test-key" },
     { name: "iphone", key: "test-key-2" },
   ],
+  "history/deviceActivity": [
+    { name: "iphone", total: 3426, blocked: 218 },
+    { name: "macbook", total: 18492, blocked: 1376 },
+  ],
   "devices/probe": { device: "macbook" },
   "lists/all": [
     { name: "Example filter", id: "demo", description: "Tracking protection", website: "", own: false, meta: null },
@@ -95,11 +99,16 @@ for (const colorScheme of ["light", "dark"])
           await p.getByText("Allowed", { exact: true }).first().waitFor({ timeout: 2000 });
         }
         if (path === "devices") {
+          await p.getByRole("button", { name: /iphone.*3,426.*218/ }).waitFor();
           if (process.env.SCREENSHOTS)
             await p.screenshot({
               fullPage: true,
               path: process.env.SCREENSHOTS + "/list" + width + colorScheme + ".png",
             });
+          await p.getByRole("button", { name: "Add device" }).click();
+          await p.getByLabel("Device name").fill("home-router");
+          await p.keyboard.press("Escape");
+          await p.getByLabel("Device name").waitFor({ state: "hidden" });
           await p.getByRole("button", { name: "iphone" }).click();
           await p.getByRole("link", { name: "Install Apple profile" }).waitFor({ timeout: 1400 });
         }

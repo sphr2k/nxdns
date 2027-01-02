@@ -147,6 +147,7 @@ export const contract = {
   },
   /** What devices have asked. Not called "log", because filter lists of ad blockers contain `/rpc/log/`. */
   history: {
+    deviceActivity: oc.output(z.array(z.object({ name: z.string(), ...counts }))),
     summary: oc
       .input(z.object({ hours: z.number().int().min(1).max(2160), device: z.string().optional() }))
       .output(summary),

@@ -83,10 +83,45 @@
   width: 100%;
   max-width: 800px;
 }
-.device-name {
-  padding-block: 8px;
+.device-list {
+  padding-inline: 8px;
+}
+.device-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, clamp(62px, 22%, 140px));
+  gap: 12px;
+  align-items: center;
+  text-align: end;
+  font-size: 14px;
+  font-weight: 400;
+  min-height: 28px;
+  padding-inline-end: 12px;
+  overflow-wrap: anywhere;
+}
+.device-grid > :first-child {
+  text-align: start;
+}
+.device-grid strong {
+  font-size: 15px;
   font-weight: 600;
 }
+.device-columns {
+  margin-inline-end: var(--text-large-size);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  padding-bottom: 8px;
+}
+
+@media (max-width: 375px) {
+  .device-list {
+    padding-inline: 0;
+  }
+  .device-grid {
+    gap: 5px;
+    padding-inline-end: 6px;
+  }
+}
+
 .rankings {
   columns: 2 330px;
   column-gap: 20px;

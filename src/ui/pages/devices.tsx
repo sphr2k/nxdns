@@ -2,6 +2,8 @@ import { Text, Heading } from "@astryxdesign/core/Text";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { CodeBlock } from "@astryxdesign/core/CodeBlock";
@@ -11,10 +13,21 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { PageHeader } from "@sphr2k/app-kit/react";
 import type { Device } from "../../contract";
 import { api } from "../api";
+import { number } from "../format";
+import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { Confirm } from "../components";
 export function DevicesPage() {
   const devices = useSuspenseQuery(api.devices.all.queryOptions());
+  const activity = useQuery(
+    api.history.deviceActivity.queryOptions({
+      enabled: devices.data.length > 0,
+      refetchInterval: 60_000,
+      retry: false,
+    }),
+  );
+  const counts = new Map(activity.data?.map((row) => [row.name, row]));
   const probe = useQuery({ queryKey: ["connection"], queryFn: findConnection, retry: false });
+  const [open, setOpen] = useState(false);
   const [name, set] = useState(""),
     [selected, show] = useState("");
   const refresh = async () => {
@@ -24,6 +37,7 @@ export function DevicesPage() {
   const add = useMutation(
     api.devices.add.mutationOptions({
       onSuccess: async (d) => {
+        setOpen(false);
         set("");
         show(d.name);
         await refresh();
@@ -33,7 +47,21 @@ export function DevicesPage() {
   const remove = useMutation(api.devices.remove.mutationOptions({ onSuccess: refresh }));
   return (
     <>
-      <PageHeader title="Devices" meta={data.length} />
+      <PageHeader
+        title="Devices"
+        meta={data.length}
+        actions={
+          <Button
+            variant="primary"
+            label="Add device"
+            isDisabled={add.isPending}
+            onClick={() => {
+              add.reset();
+              setOpen(true);
+            }}
+          />
+        }
+      />
       <Card padding={5}>
         <HStack wrap="wrap" align="center" justify="between" gap={3}>
           <div>
@@ -56,66 +84,87 @@ export function DevicesPage() {
           />
         </HStack>
       </Card>
-      <Card padding={5}>
+      <Card padding={3}>
+        <div className="device-list">
+          {data.length ? (
+            <div className="device-grid device-columns" aria-hidden="true">
+              <span>Last 24 hours</span>
+              <span>Queries</span>
+              <span>Blocked</span>
+            </div>
+          ) : (
+            <Text as="div" display="block" color="secondary">
+              No devices yet.
+            </Text>
+          )}
+          <CollapsibleGroup
+            type="single"
+            hasDividers
+            density="balanced"
+            value={selected}
+            onChange={(open) => show(String(open))}
+          >
+            {data.map((d) => (
+              <Collapsible
+                key={d.name}
+                value={d.name}
+                trigger={
+                  <span className="device-grid">
+                    <strong>{d.name}</strong>
+                    {(["total", "blocked"] as const).map((metric) => (
+                      <span key={metric}>
+                        {activity.data ? number(counts.get(d.name)?.[metric] ?? 0) : "—"}
+                        <VisuallyHidden>
+                          {metric === "total" ? " queries" : " blocked"} in the last 24 hours
+                        </VisuallyHidden>
+                      </span>
+                    ))}
+                  </span>
+                }
+              >
+                <Setup device={d}>
+                  <Confirm title={"Remove " + d.name + "?"} run={() => remove.mutate({ name: d.name })}>
+                    Remove the profile from this device first. Its DNS address will stop working.
+                  </Confirm>
+                </Setup>
+              </Collapsible>
+            ))}
+          </CollapsibleGroup>
+          {activity.isError && (
+            <Text as="div" color="secondary" role="status">
+              {activity.data ? "Activity could not be refreshed." : "Activity unavailable."}
+            </Text>
+          )}
+        </div>
+      </Card>
+      <Dialog isOpen={open} onOpenChange={setOpen} width={420} padding={5}>
+        <DialogHeader title="Add device" onOpenChange={setOpen} />
         <form
           onSubmit={(e) => {
             e.preventDefault();
             if (name.trim() && !add.isPending) add.mutate({ name: name.trim() });
           }}
         >
-          <HStack wrap="wrap" align="end" gap={3}>
-            <div className="grow">
-              <TextInput
-                width="100%"
-                isDisabled={add.isPending}
-                label="Device name"
-                value={name}
-                onChange={set}
-                placeholder="e.g. home-router"
-              />
-            </div>
+          <VStack gap={5}>
+            <TextInput
+              width="100%"
+              isDisabled={add.isPending}
+              label="Device name"
+              value={name}
+              onChange={set}
+              placeholder="e.g. home-router"
+            />
+            {add.error && <Banner role="alert" status="error" title={add.error.message} />}
             <Button
               variant="primary"
-              label="Add device"
+              label="Create device"
               type="submit"
               isLoading={add.isPending}
               isDisabled={!name.trim()}
             />
-          </HStack>
+          </VStack>
         </form>
-      </Card>
-      <Card padding={5}>
-        {!data.length && (
-          <Text as="div" display="block" color="secondary">
-            No devices yet.
-          </Text>
-        )}
-        <CollapsibleGroup
-          type="single"
-          hasDividers
-          density="spacious"
-          value={selected}
-          onChange={(open) => show(String(open))}
-        >
-          {data.map((d) => (
-            <Collapsible
-              key={d.name}
-              value={d.name}
-              trigger={
-                <Text display="block" className="device-name">
-                  {d.name}
-                </Text>
-              }
-            >
-              <Setup device={d}>
-                <Confirm title={"Remove " + d.name + "?"} run={() => remove.mutate({ name: d.name })}>
-                  Remove the profile from this device first. Its DNS address will stop working.
-                </Confirm>
-              </Setup>
-            </Collapsible>
-          ))}
-        </CollapsibleGroup>
-      </Card>
+      </Dialog>
     </>
   );
 }
