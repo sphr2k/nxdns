@@ -110,7 +110,7 @@ function Setup({ device, children }: { device: Device; children: ReactNode }) {
       </Text>
       <CodeBlock title="DNS over HTTPS" code={location.origin + "/dns-query/" + device.key} width="100%" isWrapped />
       <HStack gap={2} wrap="wrap">
-        <Button variant="primary" label="Install Apple profile" href={profile} />
+        <Button as="a" variant="primary" label="Install Apple profile" href={profile} />
         <Button variant="secondary" label={label} onClick={() => void copy()} />
         {children}
       </HStack>
