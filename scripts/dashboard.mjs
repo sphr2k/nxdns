@@ -81,21 +81,26 @@ for (const colorScheme of ["light", "dark"])
       try {
         await p.getByText(label, { exact: true }).first().waitFor({ timeout: 2600 });
         if (path === "analytics") {
-          await p.getByText("This browser is using nxdns.").waitFor();
-          await p.getByText("Device profile · macbook").waitFor();
+          await p.getByText("Using nxdns").waitFor();
+          await p.getByText("Up to date", { exact: true }).waitFor();
+          if (width > 540) await p.getByText("· macbook").waitFor();
+          const title = await p.getByRole("heading", { name: "Overview" }).boundingBox();
+          const retry = await p.getByRole("button", { name: "Check again" }).boundingBox();
+          if (!title || !retry || Math.abs(title.y - retry.y) > 10)
+            throw new Error("DNS indicator wrapped below the title");
           if (width === 390 && colorScheme === "dark") {
             const probe = "**/rpc/devices/probe";
             await p.route(probe, (r) => r.fulfill({ json: { json: { device: null } } }));
             await p.getByRole("button", { name: "Check again" }).click();
-            await p.getByText("No nxdns connection detected.").waitFor();
-            await p.getByRole("status").getByRole("link", { name: "Settings" }).waitFor();
+            await p.getByText("nxdns not detected").waitFor();
+            await p.getByRole("link", { name: "nxdns not detected" }).waitFor();
             await p.unroute(probe);
             await p.route(probe, (r) => r.abort());
             await p.getByRole("button", { name: "Check again" }).click();
-            await p.getByText("Could not check this browser’s DNS.").waitFor();
+            await p.getByText("Check failed").waitFor();
             await p.unroute(probe);
             await p.getByRole("button", { name: "Check again" }).click();
-            await p.getByText("This browser is using nxdns.").waitFor();
+            await p.getByText("Using nxdns").waitFor();
           }
         }
         if (path === "settings") {

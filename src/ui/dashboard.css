@@ -92,29 +92,47 @@
   margin-top: 4px;
 }
 .connection-check,
-.connection-info {
+.connection-info,
+.chart-freshness {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 13px;
 }
-.connection-check {
-  flex-wrap: wrap;
-  justify-content: space-between;
+.connection-profile {
+  max-width: 24vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.connection-info {
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-.connection-info > :first-child {
-  flex: none;
-}
-.connection-info strong {
-  font-weight: 600;
+.connection-profile,
+.chart-freshness {
+  color: var(--color-text-secondary);
 }
 .dns .connection-info a {
   text-decoration: underline;
-  color: var(--color-text-accent);
   text-underline-offset: 3px;
+}
+.chart-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+}
+.chart-freshness {
+  justify-self: end;
+  line-height: 20px;
+}
+@media (max-width: 540px) {
+  .connection-profile {
+    display: none;
+  }
+  .chart-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .chart-summary + .graph {
+    margin-top: 6px;
+  }
 }
 .device-entry + .device-entry {
   border-top: 1px solid var(--color-border);

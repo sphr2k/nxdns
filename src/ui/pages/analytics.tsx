@@ -4,6 +4,7 @@ import { Grid } from "@astryxdesign/core/Grid";
 import { Text, Heading } from "@astryxdesign/core/Text";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { useState } from "react";
+import { ArrowPathIcon } from "@heroicons/react/24/outline";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@astryxdesign/core/Button";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
@@ -15,7 +16,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 
 import { PageHeader } from "@sphr2k/app-kit/react";
 
-import { Devices, Domain, LastUpdate } from "../components";
+import { Devices, Domain } from "../components";
 import { api, useReasonNames } from "../api";
 import { number } from "../format";
 import type { Summary } from "../../contract";
@@ -32,9 +33,14 @@ export default function Analytics() {
   const [hours, set] = useState(24),
     [device, choose] = useState("");
   const query = useSuspenseQuery(
-    api.history.summary.queryOptions({ refetchInterval: 60_000, input: { hours, device: device || undefined } }),
+    api.history.summary.queryOptions({
+      refetchInterval: 60_000,
+      staleTime: 90_000,
+      input: { hours, device: device || undefined },
+    }),
   );
   const { data } = query;
+  const freshness = chartStatus(query);
   const names = useReasonNames();
   const points = toPoints(data.series, hours);
   const labelForPeriod = (period: unknown) => points[Number(period)]?.label;
@@ -42,27 +48,32 @@ export default function Analytics() {
     blocked = data.series.reduce((s, x) => s + x.blocked, 0);
   return (
     <>
-      <PageHeader title="Overview" actions={<LastUpdate query={query} />} />
-      <ConnectionStatus />
+      <PageHeader title="Overview" actions={<ConnectionStatus />} />
       <HStack wrap="wrap" align="end" gap={3}>
         <Devices value={device} onChange={choose} />
         <Selector label="Last" options={periods} value={String(hours)} onChange={(h) => set(Number(h))} />
       </HStack>
       <Card padding={5}>
-        <Grid columns={3} gap={2} className="metrics">
-          {[
-            ["Queries", number(total)],
-            ["Blocked", number(blocked)],
-            ["Block rate", total ? ((100 * blocked) / total).toFixed(1) + "%" : "—"],
-          ].map(([label, v]) => (
-            <VStack key={label} gap={1}>
-              <Text as="div" display="block" color="secondary">
-                {label}
-              </Text>
-              <strong>{v}</strong>
-            </VStack>
-          ))}
-        </Grid>
+        <div className="chart-summary">
+          <Grid columns={3} gap={2} className="metrics">
+            {[
+              ["Queries", number(total)],
+              ["Blocked", number(blocked)],
+              ["Block rate", total ? ((100 * blocked) / total).toFixed(1) + "%" : "—"],
+            ].map(([label, v]) => (
+              <VStack key={label} gap={1}>
+                <Text as="div" display="block" color="secondary">
+                  {label}
+                </Text>
+                <strong>{v}</strong>
+              </VStack>
+            ))}
+          </Grid>
+          <span className="chart-freshness" role="status">
+            <StatusDot aria-hidden="true" label={freshness.label} variant={freshness.variant} />
+            {freshness.label}
+          </span>
+        </div>
         <div className="graph">
           <Chart
             data={points}
@@ -152,47 +163,60 @@ function toPoints(series: Summary["series"], hours: number) {
   return points;
 }
 
+function chartStatus(query: { isRefetchError: boolean; isPaused: boolean; isFetching: boolean; isStale: boolean }) {
+  if (query.isPaused) return { variant: "warning", label: "Paused" } as const;
+  if (query.isFetching) return { variant: "neutral", label: "Updating…" } as const;
+  if (query.isRefetchError) return { variant: "error", label: "Refresh failed" } as const;
+  if (query.isStale) return { variant: "warning", label: "Out of date" } as const;
+  return { variant: "success", label: "Up to date" } as const;
+}
+
 function ConnectionStatus() {
   const probe = useQuery({ queryKey: ["connection"], queryFn: findConnection, retry: false, refetchOnMount: "always" });
   const checking = probe.isFetching || probe.isPending;
-  const status = checking ? "neutral" : probe.isError ? "warning" : probe.data ? "success" : "error";
+  const status = probe.isPaused
+    ? "warning"
+    : checking
+      ? "neutral"
+      : probe.isError
+        ? "warning"
+        : probe.data
+          ? "success"
+          : "error";
   const message = {
-    neutral: "Checking this browser’s DNS…",
-    warning: "Could not check this browser’s DNS.",
-    success: "This browser is using nxdns.",
-    error: "No nxdns connection detected.",
+    neutral: "Checking DNS…",
+    warning: probe.isPaused ? "Check paused" : "Check failed",
+    success: "Using nxdns",
+    error: "nxdns not detected",
   }[status];
   return (
-    <Card padding={4}>
-      <div className="connection-check">
-        <div role="status" className="connection-info">
-          <StatusDot variant={status} label={message} aria-hidden="true" />
-          <div>
-            <strong>{message}</strong>
-            <Text as="div" display="block" color="secondary">
-              {status === "success" ? (
-                <>Device profile · {probe.data}</>
-              ) : status === "error" ? (
-                <>
-                  Check your profile in <Link to="/settings">Settings</Link>.
-                </>
-              ) : status === "warning" ? (
-                "Try again in a moment."
-              ) : (
-                "Looking for a device profile…"
-              )}
-            </Text>
-          </div>
-        </div>
-        <Button
-          label="Check again"
-          size="sm"
-          variant="secondary"
-          isDisabled={checking}
-          onClick={() => void probe.refetch()}
-        />
-      </div>
-    </Card>
+    <div className="connection-check">
+      <span
+        role="status"
+        className="connection-info"
+        title={status === "success" ? "This browser is using nxdns · " + probe.data : undefined}
+      >
+        <StatusDot variant={status} label={message} aria-hidden="true" />
+        {status === "error" ? (
+          <Link to="/settings" title="Check your device profile in Settings">
+            {message}
+          </Link>
+        ) : (
+          message
+        )}
+        {status === "success" && <span className="connection-profile">· {probe.data}</span>}
+      </span>
+      <Button
+        isIconOnly
+        icon={<ArrowPathIcon width={16} aria-hidden="true" />}
+        label="Check again"
+        tooltip="Check this browser’s DNS again"
+        size="sm"
+        variant="ghost"
+        isDisabled={checking && !probe.isPaused}
+        onClick={() => void probe.refetch()}
+      />
+    </div>
   );
 }
 
