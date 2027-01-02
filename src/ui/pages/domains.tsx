@@ -25,7 +25,7 @@ export function DomainsPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            test.mutate({ domain });
+            if (domain.trim() && !test.isPending) test.mutate({ domain: domain.trim() });
           }}
         >
           <HStack wrap="wrap" align="end" gap={3}>
@@ -33,6 +33,7 @@ export function DomainsPage() {
               <TextInput
                 width="100%"
                 label="Domain"
+                isDisabled={allow.isPending || deny.isPending}
                 value={domain}
                 onChange={(v) => {
                   set(v);
@@ -44,14 +45,14 @@ export function DomainsPage() {
             <HStack gap={2}>
               <Button
                 type="submit"
-                variant="secondary"
+                variant="primary"
                 label="Check"
                 isDisabled={!domain.trim()}
                 isLoading={test.isPending}
               />
               {[
                 { label: "Allow", action: allow },
-                { label: "Deny", action: deny },
+                { label: "Block", action: deny },
               ].map(({ label, action }) => (
                 <Button
                   key={label}
@@ -62,7 +63,7 @@ export function DomainsPage() {
                   isLoading={action.isPending}
                   onClick={() =>
                     action.mutate(
-                      { domain },
+                      { domain: domain.trim() },
                       {
                         onSuccess: () => {
                           set("");
@@ -88,7 +89,7 @@ export function DomainsPage() {
         const entries = data[kind];
         return (
           <Card key={kind} padding={5}>
-            <Heading level={2}>{kind === "allow" ? "Allow" : "Deny"}</Heading>
+            <Heading level={2}>{kind === "allow" ? "Allowed domains" : "Blocked domains"}</Heading>
             {entries.length === 0 && (
               <Text as="div" display="block" color="secondary">
                 No custom rules yet.

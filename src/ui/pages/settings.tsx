@@ -40,8 +40,14 @@ export function SettingsPage() {
             isDisabled={save.isPending}
             onChange={(v) => save.mutate({ blockMode: v as Settings["blockMode"] })}
           />
-          <span role="status">
-            {save.isPending ? "Saving…" : save.isSuccess ? "Saved" : "Changes apply to all devices."}
+          <span role="status" aria-live="polite">
+            {save.isPending
+              ? "Saving…"
+              : save.isError
+                ? "Changes could not be saved. Try again."
+                : save.isSuccess
+                  ? "Saved for all devices."
+                  : "Changes are saved automatically for all devices."}
           </span>
         </VStack>
       </Card>

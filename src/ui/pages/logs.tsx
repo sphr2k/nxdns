@@ -67,7 +67,7 @@ export function LogsPage() {
       : [
           {
             key: "reasons",
-            header: "Blocked by",
+            header: "Decision",
             width: pixel(260),
             renderCell: (r: LogRow) => <Reasons row={r} names={names} />,
           },
@@ -149,11 +149,12 @@ export function LogsPage() {
     </>
   );
 }
-/** What has blocked a query. Most are allowed and say nothing, unless the allowlist is the reason. */
-const Reasons = ({ row, names }: { row: LogRow; names: (reasons: string[]) => string }) =>
-  row.reasons.length > 0 && (
-    <HStack align="center" gap={2}>
-      <StatusDot variant={row.blocked ? "error" : "success"} label={row.blocked ? "Blocked by" : "Allowed by"} />
-      {names(row.reasons)}
-    </HStack>
-  );
+const Reasons = ({ row, names }: { row: LogRow; names: (reasons: string[]) => string }) => (
+  <HStack align="center" gap={2}>
+    <StatusDot variant={row.blocked ? "error" : "success"} label={row.blocked ? "Blocked" : "Allowed"} />
+    <span>
+      {row.blocked ? "Blocked" : "Allowed"}
+      {row.reasons.length ? " · " + names(row.reasons) : ""}
+    </span>
+  </HStack>
+);

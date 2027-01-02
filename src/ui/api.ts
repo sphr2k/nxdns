@@ -25,8 +25,8 @@ export const keepLists = {
 export function useReasonNames(): (reasons: string[]) => string {
   const { data = [] } = useQuery(api.lists.all.queryOptions());
   const names = new Map([
-    ["allowlist", "Allowlist"],
-    ["denylist", "Denylist"],
+    ["allowlist", "Allow rule"],
+    ["denylist", "Block rule"],
     ...data.map(({ id, name }): [string, string] => [id, name]),
   ]);
   return (reasons) => reasons.map((reason) => names.get(reason) ?? reason).join(", ");

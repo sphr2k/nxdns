@@ -6,6 +6,7 @@ const hits = [
   { name: "images.example.org", hits: 219 },
 ];
 const fixtures = {
+  "rules/test": { domain: "example.net", blocked: false, reasons: [], rule: null },
   "devices/all": [
     { name: "macbook", key: "test-key" },
     { name: "iphone", key: "test-key-2" },
@@ -51,8 +52,9 @@ const fixtures = {
 };
 let fails = 0;
 for (const colorScheme of ["light", "dark"])
-  for (const width of [1280, 390]) {
+  for (const width of [1440, 768, 390]) {
     const p = await browser.newPage({ colorScheme, viewport: { width, height: 900 } });
+    p.setDefaultTimeout(3000);
     p.on("pageerror", (e) => {
       console.log("error", e.message.slice(0, 200));
       fails++;
@@ -71,34 +73,54 @@ for (const colorScheme of ["light", "dark"])
       logs: "ads.example.org",
       devices: "iphone",
       blocklists: "Example filter",
-      allowlist: "docs.example.org",
-      denylist: "ads.example.org",
+      rules: "docs.example.org",
       settings: "DNS resolution",
     })) {
       await p.goto("https://dashboard.test/" + path);
       try {
         await p.getByText(label, { exact: true }).first().waitFor({ timeout: 2600 });
+        if (path === "rules") {
+          await p.getByText("ads.example.org", { exact: true }).first().waitFor({ timeout: 1400 });
+          await p.getByLabel("Domain", { exact: true }).fill("example.net");
+          await p.getByRole("button", { name: "Block", exact: true }).waitFor({ timeout: 1400 });
+          await p.getByLabel("Domain", { exact: true }).press("Enter");
+          await p.getByText("Allowed", { exact: true }).first().waitFor({ timeout: 2000 });
+        }
         if (path === "devices") {
           if (process.env.SCREENSHOTS)
-            await p.screenshot({ path: process.env.SCREENSHOTS + "/list" + width + colorScheme + ".png" });
+            await p.screenshot({
+              fullPage: true,
+              path: process.env.SCREENSHOTS + "/list" + width + colorScheme + ".png",
+            });
           await p.getByRole("button", { name: "iphone" }).click();
           await p.getByRole("link", { name: "Install Apple profile" }).waitFor({ timeout: 1400 });
         }
         if (path === "blocklists") {
+          const search = p.getByLabel("Search lists");
+          await search.fill("unknown");
+          await p.getByText("No matching lists.").waitFor({ timeout: 2000 });
+          await search.fill("");
+          await p.getByText("Example filter", { exact: true }).first().waitFor({ timeout: 2000 });
           await p.getByText("Add list", { exact: true }).first().click();
           await p.getByText("HTTPS address").first().waitFor({ timeout: 1400 });
+          await p.keyboard.press("Escape");
+          await p.getByText("HTTPS address").first().waitFor({ state: "hidden", timeout: 2000 });
         }
         if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) {
           console.log("overflow", path, width);
           fails++;
         }
-      } catch {
+      } catch (error) {
+        console.log(String(error).slice(0, 200));
         console.log(path, width, (await p.locator("body").innerText()).slice(0, 165));
         fails++;
       }
       if (process.env.SCREENSHOTS) await p.evaluate(() => document.fonts.ready.then(() => true));
       if (process.env.SCREENSHOTS)
-        await p.screenshot({ path: process.env.SCREENSHOTS + "/" + path + width + colorScheme + ".png" });
+        await p.screenshot({
+          fullPage: true,
+          path: process.env.SCREENSHOTS + "/" + path + width + colorScheme + ".png",
+        });
     }
     await p.close();
   }

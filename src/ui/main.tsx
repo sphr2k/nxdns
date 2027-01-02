@@ -1,3 +1,4 @@
+import { useMediaQuery } from "@astryxdesign/core/hooks";
 import { LinkProvider } from "@astryxdesign/core/Link";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { Banner } from "@astryxdesign/core/Banner";
@@ -47,6 +48,7 @@ const navigation = [
   { href: "/settings", label: "Settings" },
 ];
 function Frame() {
+  const compactNav = useMediaQuery("(max-width: 959px)");
   const path = useRouterState({ select: (s) => s.location.pathname });
   const user = useQuery({ queryKey: ["identity"], queryFn: session.user, retry: false });
   const [open, setOpen] = useState(false);
@@ -60,7 +62,7 @@ function Frame() {
   return (
     <LinkProvider component={Link}>
       <AppShell
-        name="nxdns"
+        name={compactNav ? "nxdns · Menu" : "nxdns"}
         homeHref="/"
         current={path === "/" ? "/analytics" : path}
         navigation={navigation}
