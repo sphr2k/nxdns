@@ -7,16 +7,14 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { CodeBlock } from "@astryxdesign/core/CodeBlock";
-import { Collapsible, CollapsibleGroup } from "@astryxdesign/core/Collapsible";
+import { ChevronRightIcon, DevicePhoneMobileIcon } from "@heroicons/react/24/outline";
 
 import { TextInput } from "@astryxdesign/core/TextInput";
-import { PageHeader } from "@sphr2k/app-kit/react";
 import type { Device } from "../../contract";
 import { api } from "../api";
 import { number } from "../format";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { Confirm } from "../components";
-export function DevicesPage() {
+export function DeviceSettings() {
   const devices = useSuspenseQuery(api.devices.all.queryOptions());
   const activity = useQuery(
     api.history.deviceActivity.queryOptions({
@@ -47,96 +45,122 @@ export function DevicesPage() {
   const remove = useMutation(api.devices.remove.mutationOptions({ onSuccess: refresh }));
   return (
     <>
-      <PageHeader
-        title="Devices"
-        meta={data.length}
-        actions={
-          <Button
-            variant="primary"
-            label="Add device"
-            isDisabled={add.isPending}
-            onClick={() => {
-              add.reset();
-              setOpen(true);
-            }}
-          />
-        }
-      />
-      <Card padding={5}>
-        <HStack wrap="wrap" align="center" justify="between" gap={3}>
-          <div>
-            <Text as="div" display="block" color="secondary">
-              This browser
-            </Text>
-            <Heading level={2}>
-              {probe.isFetching
-                ? "Checking connection…"
-                : probe.error
-                  ? "Connection check failed"
-                  : probe.data || "No nxdns connection detected"}
+      <section className="settings-section device-settings" aria-labelledby="devices-title">
+        <VStack gap={3}>
+          <HStack align="center" gap={2}>
+            <DevicePhoneMobileIcon aria-hidden="true" width={22} className="settings-icon" />
+            <Heading level={2} id="devices-title">
+              Devices
             </Heading>
+          </HStack>
+          <Text as="div" color="secondary">
+            Install an Apple profile or expand a device to copy its DNS over HTTPS address.
+          </Text>
+          <div>
+            <Button
+              variant="primary"
+              label="Add device"
+              isDisabled={add.isPending}
+              onClick={() => {
+                add.reset();
+                setOpen(true);
+              }}
+            />
           </div>
-          <Button
-            label="Check again"
-            variant="secondary"
-            isDisabled={probe.isFetching}
-            onClick={() => void probe.refetch()}
-          />
-        </HStack>
-      </Card>
-      <Card padding={3}>
-        <div className="device-list">
-          {data.length ? (
-            <div className="device-grid device-columns" aria-hidden="true">
-              <span>Last 24 hours</span>
-              <span>Queries</span>
-              <span>Blocked</span>
-            </div>
-          ) : (
-            <Text as="div" display="block" color="secondary">
-              No devices yet.
-            </Text>
-          )}
-          <CollapsibleGroup
-            type="single"
-            hasDividers
-            density="balanced"
-            value={selected}
-            onChange={(open) => show(String(open))}
-          >
-            {data.map((d) => (
-              <Collapsible
-                key={d.name}
-                value={d.name}
-                trigger={
-                  <span className="device-grid">
-                    <strong>{d.name}</strong>
-                    {(["total", "blocked"] as const).map((metric) => (
-                      <span key={metric}>
-                        {activity.data ? number(counts.get(d.name)?.[metric] ?? 0) : "—"}
-                        <VisuallyHidden>
-                          {metric === "total" ? " queries" : " blocked"} in the last 24 hours
-                        </VisuallyHidden>
+        </VStack>
+        <Card padding={5}>
+          <div className="device-list">
+            <HStack wrap="wrap" align="center" justify="between" gap={2} className="browser-check">
+              <span role="status">
+                <Text color="secondary">This browser</Text>{" "}
+                <strong>
+                  {probe.isFetching
+                    ? "Checking…"
+                    : probe.error
+                      ? "Check failed"
+                      : probe.data || "Not connected to nxdns"}
+                </strong>
+              </span>
+              <Button
+                label="Check again"
+                size="sm"
+                variant="secondary"
+                isDisabled={probe.isFetching}
+                onClick={() => void probe.refetch()}
+              />
+            </HStack>
+            {data.length ? (
+              <div className="device-row device-columns" aria-hidden="true">
+                <span className="device-grid">
+                  <span>Last 24 hours</span>
+                  <span>Queries</span>
+                  <span>Blocked</span>
+                </span>
+              </div>
+            ) : (
+              <Text as="div" color="secondary">
+                No devices yet.
+              </Text>
+            )}
+            {data.map((d) => {
+              const expanded = selected === d.name;
+              const metric = (key: "total" | "blocked") =>
+                activity.data ? number(counts.get(d.name)?.[key] ?? 0) : "—";
+              const total = metric("total");
+              const blocked = metric("blocked");
+              return (
+                <div key={d.name} className="device-entry">
+                  <div className="device-row">
+                    <button
+                      type="button"
+                      className="device-grid device-toggle"
+                      aria-label={`${d.name}, ${total} queries, ${blocked} blocked in the last 24 hours`}
+                      aria-expanded={expanded}
+                      aria-controls={"setup-" + d.name}
+                      onClick={() => show(expanded ? "" : d.name)}
+                    >
+                      <strong>
+                        <ChevronRightIcon width={16} aria-hidden="true" />
+                        {d.name}
+                      </strong>
+                      <span>
+                        {total}
+                        <span className="metric-label"> queries</span>
                       </span>
-                    ))}
-                  </span>
-                }
-              >
-                <Setup device={d}>
-                  <Confirm title={"Remove " + d.name + "?"} run={() => remove.mutate({ name: d.name })}>
-                    Remove the profile from this device first. Its DNS address will stop working.
-                  </Confirm>
-                </Setup>
-              </Collapsible>
-            ))}
-          </CollapsibleGroup>
-          {activity.isError && (
-            <Text as="div" color="secondary" role="status">
-              {activity.data ? "Activity could not be refreshed." : "Activity unavailable."}
-            </Text>
-          )}
-        </div>
-      </Card>
+                      <span>
+                        {blocked}
+                        <span className="metric-label"> blocked</span>
+                      </span>
+                    </button>
+                    <Button
+                      as="a"
+                      label="Install"
+                      aria-label={"Install Apple profile for " + d.name}
+                      size="sm"
+                      variant="secondary"
+                      href={profileUrl(d)}
+                    />
+                  </div>
+                  <div hidden={!expanded} id={"setup-" + d.name}>
+                    {expanded && (
+                      <Setup device={d}>
+                        <Confirm title={"Remove " + d.name + "?"} run={() => remove.mutate({ name: d.name })}>
+                          Remove the profile from this device first. Its DNS address will stop working.
+                        </Confirm>
+                      </Setup>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+            {activity.isError && (
+              <Text as="div" color="secondary" role="status">
+                {activity.data ? "Activity could not be refreshed." : "Activity unavailable."}
+              </Text>
+            )}
+          </div>
+        </Card>
+      </section>
       <Dialog isOpen={open} onOpenChange={setOpen} width={420} padding={5}>
         <DialogHeader title="Add device" onOpenChange={setOpen} />
         <form
@@ -168,12 +192,12 @@ export function DevicesPage() {
     </>
   );
 }
-/** The address and the profile of a device. */
+const profileUrl = (device: Device) => "/apple.mobileconfig?key=" + encodeURIComponent(device.key);
+
 function Setup({ device, children }: { device: Device; children: ReactNode }) {
-  const profile = "/apple.mobileconfig?key=" + encodeURIComponent(device.key);
   const [label, set] = useState("Copy profile link");
   const copy = () =>
-    navigator.clipboard.writeText(location.origin + profile).then(
+    navigator.clipboard.writeText(location.origin + profileUrl(device)).then(
       () => set("Copied"),
       () => set("Clipboard unavailable"),
     );
@@ -184,7 +208,6 @@ function Setup({ device, children }: { device: Device; children: ReactNode }) {
       </Text>
       <CodeBlock title="DNS over HTTPS" code={location.origin + "/dns-query/" + device.key} width="100%" isWrapped />
       <HStack gap={2} wrap="wrap">
-        <Button as="a" variant="primary" label="Install Apple profile" href={profile} />
         <Button variant="secondary" label={label} onClick={() => void copy()} />
         {children}
       </HStack>

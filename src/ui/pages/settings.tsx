@@ -7,6 +7,7 @@ import { useSuspenseQuery, useMutation } from "@tanstack/react-query";
 import { PageHeader } from "@sphr2k/app-kit/react";
 import { Card } from "@astryxdesign/core/Card";
 import { Selector } from "@astryxdesign/core/Selector";
+import { DeviceSettings } from "./devices";
 import { api, keepSettings } from "../api";
 import type { Settings } from "../../contract";
 const BLOCK_MODES: { value: Settings["blockMode"]; label: string }[] = [
@@ -27,10 +28,10 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" />
-      <section className="dns-resolution" aria-labelledby="resolution-title">
+      <section className="settings-section dns-resolution" aria-labelledby="resolution-title">
         <VStack gap={2}>
           <HStack align="center" gap={2}>
-            <ServerStackIcon aria-hidden="true" width={22} className="resolution-icon" />
+            <ServerStackIcon aria-hidden="true" width={22} className="settings-icon" />
             <Heading level={2} id="resolution-title">
               DNS resolution
             </Heading>
@@ -64,6 +65,7 @@ export function SettingsPage() {
           </FormLayout>
         </Card>
       </section>
+      <DeviceSettings />
     </>
   );
 }

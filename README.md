@@ -4,7 +4,7 @@ A private DNS over HTTPS resolver with blocklists, for the devices of one person
 
 ## How it works
 
-**Devices.** The dashboard creates a device and shows its address, `/dns-query/<key>`. Apple devices install a profile from `/apple.mobileconfig?key=<key>`, which applies to the whole system. Removing the device turns its key off.
+**Devices.** In Settings, choose Add device. Use Install to download its Apple profile or expand the row to copy its address, `/dns-query/<key>`. Apple devices install a profile from `/apple.mobileconfig?key=<key>`, which applies to the whole system. Removing the device turns its key off.
 
 **Decision.** A rule matches its domain and all subdomains. The allowlist comes first, then the denylist, then the blocklists. Names that are not blocked go to the chosen upstream: Cloudflare, Google, Quad9 or AdGuard without its filter.
 
@@ -59,4 +59,4 @@ Run `bunx cf build` then `CHROME=/path/to/chromium node scripts/dashboard.mjs` t
 
 Follow the [app-kit design guide](https://github.com/sphr2k/app-kit/blob/63d69887d1e5e730b11f1dcfd1b024b4f4367631/DESIGN.md). Use Allow and Block for domain actions throughout the dashboard.
 
-After installing dependencies, run `bunx cf build` and `CHROME=/path/to/chromium SCREENSHOTS=/tmp/nxdns-review node scripts/dashboard.mjs`. Compare the six routes at 390, 768 and 1440 px in both themes. The browser test uses local RPC fixtures and does not change resolver settings.
+After installing dependencies, run `bunx cf build` and `CHROME=/path/to/chromium SCREENSHOTS=/tmp/nxdns-review node scripts/dashboard.mjs`. Compare the five routes at 390, 768 and 1440 px in both themes. The browser test uses local RPC fixtures and does not change resolver settings.

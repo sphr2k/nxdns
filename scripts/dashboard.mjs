@@ -77,7 +77,6 @@ for (const colorScheme of ["light", "dark"])
     for (const [path, label] of Object.entries({
       analytics: "Queries",
       logs: "ads.example.org",
-      devices: "iphone",
       blocklists: "Example filter",
       rules: "docs.example.org",
       settings: "DNS resolution",
@@ -90,6 +89,21 @@ for (const colorScheme of ["light", "dark"])
           await p.getByRole("option", { name: "Cloudflare" }).click();
           await p.getByText("Saved for all devices.", { exact: true }).waitFor();
           await p.getByRole("combobox", { name: "Upstream resolver" }).getByText("Cloudflare").waitFor();
+          await p.getByRole("button", { name: /iphone.*3,426.*218/ }).waitFor();
+          for (const device of fixtures["devices/all"]) {
+            const link = p.getByRole("link", { name: "Install Apple profile for " + device.name });
+            if ((await link.getAttribute("href")) !== "/apple.mobileconfig?key=" + encodeURIComponent(device.key))
+              throw new Error("Wrong profile link");
+          }
+          await p.getByRole("button", { name: "Add device" }).click();
+          await p.getByLabel("Device name").fill("home-router");
+          await p.keyboard.press("Escape");
+          await p.getByLabel("Device name").waitFor({ state: "hidden" });
+          await p.getByRole("button", { name: "iphone" }).click();
+          await p.getByRole("button", { name: "Copy profile link" }).waitFor();
+          if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth))
+            throw new Error("Expanded device details overflow");
+          await p.getByRole("button", { name: "iphone" }).click();
         }
         if (path === "rules") {
           await p.getByText("ads.example.org", { exact: true }).first().waitFor({ timeout: 1400 });
@@ -97,20 +111,6 @@ for (const colorScheme of ["light", "dark"])
           await p.getByRole("button", { name: "Block", exact: true }).waitFor({ timeout: 1400 });
           await p.getByLabel("Domain", { exact: true }).press("Enter");
           await p.getByText("Allowed", { exact: true }).first().waitFor({ timeout: 2000 });
-        }
-        if (path === "devices") {
-          await p.getByRole("button", { name: /iphone.*3,426.*218/ }).waitFor();
-          if (process.env.SCREENSHOTS)
-            await p.screenshot({
-              fullPage: true,
-              path: process.env.SCREENSHOTS + "/list" + width + colorScheme + ".png",
-            });
-          await p.getByRole("button", { name: "Add device" }).click();
-          await p.getByLabel("Device name").fill("home-router");
-          await p.keyboard.press("Escape");
-          await p.getByLabel("Device name").waitFor({ state: "hidden" });
-          await p.getByRole("button", { name: "iphone" }).click();
-          await p.getByRole("link", { name: "Install Apple profile" }).waitFor({ timeout: 1400 });
         }
         if (path === "blocklists") {
           const search = p.getByLabel("Search lists");
