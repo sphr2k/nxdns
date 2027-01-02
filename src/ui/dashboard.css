@@ -23,12 +23,31 @@
   font-weight: 550;
   overflow-wrap: anywhere;
 }
+.host-name {
+  min-width: 0;
+}
+.host-name > span {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+}
 .rank b,
-.host img {
+.site-icon {
   flex: none;
 }
-.host img {
+.site-icon {
+  display: grid;
+  width: 18px;
+  height: 18px;
   margin-top: 2px;
+}
+.site-icon > * {
+  grid-area: 1 / 1;
+}
+.site-icon svg {
+  opacity: 0.6;
+}
+.site-icon img {
   border-radius: 4px;
 }
 .metrics strong {

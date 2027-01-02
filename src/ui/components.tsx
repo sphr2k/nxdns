@@ -1,5 +1,6 @@
 import { HStack, VStack } from "@astryxdesign/core/Stack";
-import { Fragment, useState, type ReactNode } from "react";
+import { GlobeAltIcon } from "@heroicons/react/24/outline";
+import { useState, type ReactNode } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
@@ -7,33 +8,38 @@ import { Button } from "@astryxdesign/core/Button";
 import { api } from "./api";
 import { rootDomain } from "../root-domain";
 import { isDarkImage } from "./icon-tone";
-export function Domain({ name }: { name: string }) {
+function SiteIcon({ domain }: { domain: string }) {
+  const [loaded, setLoaded] = useState(false);
   return (
-    <HStack align="start" gap={2} className="host">
+    <span className="site-icon" aria-hidden="true">
+      {!loaded && <GlobeAltIcon width={18} />}
       <img
         alt=""
         width="18"
         height="18"
         loading="lazy"
-        src={"/api/icon?domain=" + encodeURIComponent(rootDomain(name))}
+        style={{ visibility: loaded ? "visible" : "hidden" }}
+        src={"/api/icon?domain=" + encodeURIComponent(domain)}
         onLoad={(e) => {
           if (isDarkImage(e.currentTarget)) e.currentTarget.style.background = "white";
-        }}
-        onError={(e) => {
-          e.currentTarget.hidden = true;
+          setLoaded(true);
         }}
       />
-      <span>
-        {name.split(".").map((part, i) => (
-          <Fragment key={i}>
-            {i > 0 && (
-              <>
-                .<wbr />
-              </>
-            )}
-            {part}
-          </Fragment>
+    </span>
+  );
+}
+
+export function Domain({ name }: { name: string }) {
+  const root = rootDomain(name);
+  const prefix = name.slice(0, -root.length);
+  return (
+    <HStack align="start" gap={2} className="host">
+      <SiteIcon key={root} domain={root} />
+      <span className="host-name">
+        {prefix.match(/[^.]*\./g)?.map((label, i) => (
+          <span key={i}>{label}</span>
         ))}
+        <span>{root}</span>
       </span>
     </HStack>
   );
