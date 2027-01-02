@@ -61,6 +61,8 @@ for (const colorScheme of ["light", "dark"])
     });
     await p.route("**/*", async (r) => {
       const { pathname: path } = new URL(r.request().url());
+      if (path === "/rpc/settings/update")
+        return r.fulfill({ json: { json: { ...fixtures["settings/get"], ...r.request().postDataJSON().json } } });
       if (path.startsWith("/rpc/")) return r.fulfill({ json: { json: fixtures[path.slice(5)] } });
       if (path.startsWith("/cdn-cgi/")) return r.fulfill({ json: { name: "Alex" } });
       if (path.startsWith("/assets/"))
@@ -79,6 +81,12 @@ for (const colorScheme of ["light", "dark"])
       await p.goto("https://dashboard.test/" + path);
       try {
         await p.getByText(label, { exact: true }).first().waitFor({ timeout: 2600 });
+        if (path === "settings") {
+          await p.getByRole("combobox", { name: "Upstream resolver" }).click();
+          await p.getByRole("option", { name: "Cloudflare" }).click();
+          await p.getByText("Saved for all devices.", { exact: true }).waitFor();
+          await p.getByRole("combobox", { name: "Upstream resolver" }).getByText("Cloudflare").waitFor();
+        }
         if (path === "rules") {
           await p.getByText("ads.example.org", { exact: true }).first().waitFor({ timeout: 1400 });
           await p.getByLabel("Domain", { exact: true }).fill("example.net");

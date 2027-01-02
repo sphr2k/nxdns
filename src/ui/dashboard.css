@@ -95,3 +95,37 @@
   break-inside: avoid;
   margin-bottom: 20px;
 }
+
+[data-astryx-theme="neutral"] {
+  --color-accent: light-dark(#215ed6, #79adff);
+  --color-text-accent: light-dark(#174fb8, #99c2ff);
+  --color-icon-accent: var(--color-text-accent);
+  --color-accent-muted: light-dark(#e4eeff, #203659);
+}
+.wk-top-nav .astryx-top-nav-item[aria-current="page"] {
+  --color-neutral: var(--color-accent-muted);
+  --color-text-primary: var(--color-text-accent);
+}
+.dns-resolution {
+  display: grid;
+  grid-template-columns: minmax(240px, 2fr) minmax(440px, 3fr);
+  align-items: start;
+  gap: 32px;
+}
+.resolution-icon {
+  color: var(--color-icon-accent);
+}
+@media (max-width: 760px) {
+  .dns-resolution {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+.dns-resolution .astryx-field-label {
+  --color-text-secondary: light-dark(#333, #c6c6c6);
+}
+.dns-resolution .astryx-form-layout[data-direction="horizontal-labels"] {
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 50%);
+  align-items: center;
+  row-gap: 20px;
+}

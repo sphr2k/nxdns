@@ -68,9 +68,7 @@ function Frame() {
         navigation={navigation}
         avatar={{ name: user.data || "Account", onClick: () => setOpen(true) }}
       >
-        <section
-          className={["/devices", "/settings", "/rules", "/blocklists"].includes(path) ? "dns form-page" : "dns"}
-        >
+        <section className={["/devices", "/rules", "/blocklists"].includes(path) ? "dns form-page" : "dns"}>
           <VStack gap={5}>
             {error && (
               <Banner
