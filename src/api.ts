@@ -16,7 +16,7 @@ import { toDomain } from "./domain";
 import type { WorkerEnv } from "./env";
 import { findProbe } from "./probe";
 import { readSettings, saveSettings, setRule } from "./settings";
-import { deviceActivity, logPage, summary } from "./stats";
+import { logPage, summary } from "./stats";
 
 const os = implement(contract).$context<RpcContext<WorkerEnv>>();
 
@@ -93,7 +93,6 @@ const router = os.router({
     probe: os.devices.probe.handler(async ({ context, input }) => ({ device: await findProbe(context.env, input.id) })),
   },
   history: {
-    deviceActivity: os.history.deviceActivity.handler(({ context }) => deviceActivity(context.env)),
     summary: os.history.summary.handler(({ context, input }) => summary(context.env, input.hours, input.device)),
     page: os.history.page.handler(({ context, input }) => logPage(context.env, input)),
   },

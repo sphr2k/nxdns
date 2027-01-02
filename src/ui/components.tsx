@@ -97,7 +97,7 @@ export function LastUpdate({
   const label = query.isRefetchError ? "Refresh failed" : active ? "Live" : "Paused";
   return (
     <HStack align="center" gap={2}>
-      <StatusDot variant={query.isRefetchError ? "error" : active ? "success" : "neutral"} label={label} />
+      <StatusDot variant={query.isRefetchError ? "error" : active ? "accent" : "neutral"} label={label} />
       <Text size="sm" color="secondary">
         <time title={label + " · Last successful update"} dateTime={new Date(query.dataUpdatedAt).toISOString()}>
           {new Date(query.dataUpdatedAt).toLocaleTimeString("en-GB", {

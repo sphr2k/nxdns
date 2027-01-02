@@ -79,13 +79,3 @@ test("the log", async () => {
   // Nothing behind the last offset that the contract allows.
   expect((await log.page({ offset: 10_000 })).next).toBeNull();
 });
-
-test("device activity uses a single 24-hour query without a top-six cutoff", async () => {
-  const rows = Array.from({ length: 8 }, (_, i) => ({ index1: "phone-" + i, total: "18", blocked: "2" }));
-  const { log, queries } = await startWithRows(() => rows);
-  const activity = await log.deviceActivity();
-  expect(activity).toHaveLength(8);
-  expect(activity[7]).toEqual({ name: "phone-7", total: 18, blocked: 2 });
-  expect(queries).toHaveLength(1);
-  expect(queries[0]?.query).toContain("INTERVAL '24' HOUR GROUP BY index1");
-});

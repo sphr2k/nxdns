@@ -11,10 +11,6 @@ const fixtures = {
     { name: "macbook", key: "test-key" },
     { name: "iphone", key: "test-key-2" },
   ],
-  "history/deviceActivity": [
-    { name: "iphone", total: 3426, blocked: 218 },
-    { name: "macbook", total: 18492, blocked: 1376 },
-  ],
   "devices/probe": { device: "macbook" },
   "lists/all": [
     { name: "Example filter", id: "demo", description: "Tracking protection", website: "", own: false, meta: null },
@@ -84,12 +80,33 @@ for (const colorScheme of ["light", "dark"])
       await p.goto("https://dashboard.test/" + path);
       try {
         await p.getByText(label, { exact: true }).first().waitFor({ timeout: 2600 });
+        if (path === "analytics") {
+          await p.getByText("This browser is using nxdns.").waitFor();
+          await p.getByText("Device profile · macbook").waitFor();
+          if (width === 390 && colorScheme === "dark") {
+            const probe = "**/rpc/devices/probe";
+            await p.route(probe, (r) => r.fulfill({ json: { json: { device: null } } }));
+            await p.getByRole("button", { name: "Check again" }).click();
+            await p.getByText("No nxdns connection detected.").waitFor();
+            await p.getByRole("status").getByRole("link", { name: "Settings" }).waitFor();
+            await p.unroute(probe);
+            await p.route(probe, (r) => r.abort());
+            await p.getByRole("button", { name: "Check again" }).click();
+            await p.getByText("Could not check this browser’s DNS.").waitFor();
+            await p.unroute(probe);
+            await p.getByRole("button", { name: "Check again" }).click();
+            await p.getByText("This browser is using nxdns.").waitFor();
+          }
+        }
         if (path === "settings") {
+          if (await p.getByRole("button", { name: "Check again" }).count())
+            throw new Error("Connection check belongs on Overview");
+
           await p.getByRole("combobox", { name: "Upstream resolver" }).click();
           await p.getByRole("option", { name: "Cloudflare" }).click();
           await p.getByText("Saved for all devices.", { exact: true }).waitFor();
           await p.getByRole("combobox", { name: "Upstream resolver" }).getByText("Cloudflare").waitFor();
-          await p.getByRole("button", { name: /iphone.*3,426.*218/ }).waitFor();
+          await p.getByRole("button", { name: "iphone", exact: true }).waitFor();
           for (const device of fixtures["devices/all"]) {
             const link = p.getByRole("link", { name: "Install Apple profile for " + device.name });
             if ((await link.getAttribute("href")) !== "/apple.mobileconfig?key=" + encodeURIComponent(device.key))

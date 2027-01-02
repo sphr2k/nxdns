@@ -4,7 +4,10 @@ import { Grid } from "@astryxdesign/core/Grid";
 import { Text, Heading } from "@astryxdesign/core/Text";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { useState } from "react";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { Button } from "@astryxdesign/core/Button";
+import { StatusDot } from "@astryxdesign/core/StatusDot";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Chart, ChartAxis, ChartGrid, area, compactNumber, fullNumber } from "@astryxdesign/charts";
 import "@astryxdesign/charts/charts.css";
 import { Card } from "@astryxdesign/core/Card";
@@ -40,6 +43,7 @@ export default function Analytics() {
   return (
     <>
       <PageHeader title="Overview" actions={<LastUpdate query={query} />} />
+      <ConnectionStatus />
       <HStack wrap="wrap" align="end" gap={3}>
         <Devices value={device} onChange={choose} />
         <Selector label="Last" options={periods} value={String(hours)} onChange={(h) => set(Number(h))} />
@@ -146,4 +150,60 @@ function toPoints(series: Summary["series"], hours: number) {
     point.blocked += row.blocked;
   }
   return points;
+}
+
+function ConnectionStatus() {
+  const probe = useQuery({ queryKey: ["connection"], queryFn: findConnection, retry: false, refetchOnMount: "always" });
+  const checking = probe.isFetching || probe.isPending;
+  const status = checking ? "neutral" : probe.isError ? "warning" : probe.data ? "success" : "error";
+  const message = {
+    neutral: "Checking this browser’s DNS…",
+    warning: "Could not check this browser’s DNS.",
+    success: "This browser is using nxdns.",
+    error: "No nxdns connection detected.",
+  }[status];
+  return (
+    <Card padding={4}>
+      <div className="connection-check">
+        <div role="status" className="connection-info">
+          <StatusDot variant={status} label={message} aria-hidden="true" />
+          <div>
+            <strong>{message}</strong>
+            <Text as="div" display="block" color="secondary">
+              {status === "success" ? (
+                <>Device profile · {probe.data}</>
+              ) : status === "error" ? (
+                <>
+                  Check your profile in <Link to="/settings">Settings</Link>.
+                </>
+              ) : status === "warning" ? (
+                "Try again in a moment."
+              ) : (
+                "Looking for a device profile…"
+              )}
+            </Text>
+          </div>
+        </div>
+        <Button
+          label="Check again"
+          size="sm"
+          variant="secondary"
+          isDisabled={checking}
+          onClick={() => void probe.refetch()}
+        />
+      </div>
+    </Card>
+  );
+}
+
+async function findConnection(): Promise<string | null> {
+  // KV can take a moment, so a miss gets a second try with a new name.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const id = crypto.randomUUID();
+    // The name does not exist. Only the lookup matters.
+    await fetch(`https://${id}.nxdns.test/`, { signal: AbortSignal.timeout(5000) }).catch(() => {});
+    const { device } = await api.devices.probe.call({ id });
+    if (device) return device;
+  }
+  return null;
 }

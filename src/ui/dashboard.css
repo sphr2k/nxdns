@@ -84,21 +84,37 @@
   max-width: 800px;
 }
 .device-list {
-  container-type: inline-size;
+  padding-inline: 8px;
 }
 .device-settings {
   border-top: 1px solid var(--color-border);
   padding-top: 24px;
   margin-top: 4px;
 }
-.browser-check {
-  padding-bottom: 16px;
-  margin-bottom: 12px;
-  border-bottom: 1px solid var(--color-border);
-  overflow-wrap: anywhere;
+.connection-check,
+.connection-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
-.browser-check strong {
-  margin-inline-start: 4px;
+.connection-check {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.connection-info {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.connection-info > :first-child {
+  flex: none;
+}
+.connection-info strong {
+  font-weight: 600;
+}
+.dns .connection-info a {
+  text-decoration: underline;
+  color: var(--color-text-accent);
+  text-underline-offset: 3px;
 }
 .device-entry + .device-entry {
   border-top: 1px solid var(--color-border);
@@ -112,28 +128,13 @@
   align-items: center;
   gap: 20px;
 }
-.device-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(2, 22%);
-  align-items: center;
-  gap: 12px;
-  text-align: end;
-  overflow-wrap: anywhere;
-}
-.device-grid > :first-child {
-  text-align: start;
-}
-.device-columns {
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  margin-bottom: 4px;
-}
 .device-toggle {
   background: transparent;
   border: 0;
   color: inherit;
   font: inherit;
-  font-size: 14px;
+  text-align: start;
+  overflow-wrap: anywhere;
   cursor: pointer;
   min-height: 48px;
   padding: 8px 0;
@@ -159,34 +160,6 @@
 .device-toggle:is(:hover, [aria-expanded="true"]) strong {
   color: var(--color-text-accent);
 }
-.metric-label {
-  display: none;
-}
-@container (max-width: 410px) {
-  .device-row {
-    gap: 8px;
-  }
-  .device-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 8px;
-    text-align: start;
-  }
-  .device-columns .device-grid > :not(:first-child) {
-    display: none;
-  }
-  .device-toggle strong {
-    width: 100%;
-  }
-  .device-toggle > span {
-    color: var(--color-text-secondary);
-    font-size: 13px;
-  }
-  .metric-label {
-    display: inline;
-  }
-}
-
 .rankings {
   columns: 2 330px;
   column-gap: 20px;

@@ -35,20 +35,6 @@ async function select(env: WorkerEnv, query: string, params: Record<string, stri
   return (await env.ANALYTICS.query<Record<string, string | number>>({ query, params })).data;
 }
 
-/** One row per device name, including devices outside the overview's top six. */
-export async function deviceActivity(env: WorkerEnv) {
-  const rows = await select(
-    env,
-    `SELECT index1, COUNT(*) AS total, SUM(double1) AS blocked FROM ${TABLE}
-     WHERE timestamp >= NOW() - INTERVAL '24' HOUR GROUP BY index1`,
-  );
-  return rows.map(({ index1, total, blocked }) => ({
-    name: String(index1),
-    total: Number(total),
-    blocked: Number(blocked),
-  }));
-}
-
 export async function summary(env: WorkerEnv, hours: number, device?: string): Promise<Summary> {
   const where = `WHERE timestamp >= NOW() - INTERVAL '${hours}' HOUR${device ? " AND index1 = $device" : ""}`;
   const count = async (group: string, order: string) =>
