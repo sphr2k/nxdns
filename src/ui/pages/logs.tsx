@@ -11,7 +11,7 @@ import { style } from "@react-spectrum/s2/style" with { type: "macro" };
 import { useMutation, useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
 import type { LogRow } from "../../contract";
-import { Bar, Block, Row, Rows } from "../../../worker-kit/react";
+import { Bar, Block, Row, Rows } from "../../../app-kit/react";
 import { api, keepSettings, useReasonNames } from "../api";
 import { Decision, DevicePicker, DomainName, Favicon } from "../components";
 import { ago, number } from "../format";

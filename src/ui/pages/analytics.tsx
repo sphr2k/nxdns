@@ -3,7 +3,7 @@ import { style } from "@react-spectrum/s2/style" with { type: "macro" };
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { type ReactNode, useDeferredValue, useState } from "react";
 import type { Summary } from "../../contract";
-import { Bar, Block, Page, Row, Rows } from "../../../worker-kit/react";
+import { Bar, Block, Page, Row, Rows } from "../../../app-kit/react";
 import { api, useReasonNames } from "../api";
 import { AreaChart } from "../chart";
 import { DevicePicker, DomainName, Favicon, filterPicker } from "../components";

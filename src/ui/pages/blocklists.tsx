@@ -10,7 +10,7 @@ import { style } from "@react-spectrum/s2/style" with { type: "macro" };
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { List } from "../../contract";
-import { Block, Page, PageAction, Row, Rows } from "../../../worker-kit/react";
+import { Block, Page, PageAction, Row, Rows } from "../../../app-kit/react";
 import { api, keepLists } from "../api";
 import { FormDialog } from "../components";
 import { ago, number } from "../format";

@@ -1,7 +1,7 @@
 import { ActionButton } from "@react-spectrum/s2/ActionButton";
 import Delete from "@react-spectrum/s2/icons/Delete";
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
-import { Block, Row, Rows } from "../../../worker-kit/react";
+import { Block, Row, Rows } from "../../../app-kit/react";
 import { api, keepSettings } from "../api";
 import { DomainForm, DomainName } from "../components";
 

@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/client";
 import { ToastQueue } from "@react-spectrum/s2/Toast";
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
-import { SignedOutError } from "../client";
+import { SignedOutError } from "../errors";
 
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 

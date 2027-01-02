@@ -10,7 +10,7 @@ import {
   Tooltip,
 } from "chart.js";
 import { type KeyboardEvent, useEffect, useRef } from "react";
-import { Block } from "../../worker-kit/react";
+import { Block } from "../../app-kit/react";
 import { useMedia } from "./media";
 
 Chart.register(CategoryScale, Filler, LinearScale, LineController, LineElement, PointElement, Tooltip);

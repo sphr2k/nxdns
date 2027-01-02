@@ -5,7 +5,7 @@ import { vi } from "vitest";
 import { createClient } from "../src/client";
 import { DNS_TYPE } from "../src/dns-message";
 import type { WorkerEnv } from "../src/env";
-import { createTestAccess } from "../worker-kit/testing";
+import { createTestAccess } from "../app-kit/testing";
 
 export const ORIGIN = "https://dns.example.com";
 export const access = await createTestAccess();

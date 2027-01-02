@@ -1,6 +1,6 @@
-# worker-kit
+# app-kit
 
-Parts that other Workers can use too. The Worker imports from here, and nothing here imports from the Worker, so that the folder can move as a whole.
+Shared application code. The React entry takes a SignIn implementation from the host. The Cloudflare adapter lives in src/ui/access.ts. The Worker imports from here, and nothing here imports from the Worker, so that the folder can move as a whole.
 
 - `server`: `isSignedIn(request, env, ctx)` tells whether Cloudflare Access has let a request through. `createRpcHandler(router)` serves an oRPC router below `/rpc`, with the login, protection against other sites, and one form of errors.
 - `client.ts`: `createRpcClient<typeof contract>()` calls that router. A lost login becomes a `SignedOutError`.
@@ -11,6 +11,9 @@ Parts that other Workers can use too. The Worker imports from here, and nothing 
 ## Common Shell
 
 ```tsx
+import { startApp } from "../../app-kit/react";
+import { access } from "./access";
+
 startApp({
   name: "nxdns",
   sections: [

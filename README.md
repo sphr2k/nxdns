@@ -22,7 +22,7 @@ Own lists can be added by address in the dashboard. They take the bits that the 
 
 **Dashboard.** `src/ui` holds its pages, in React with [React Spectrum](https://react-spectrum.adobe.com). TanStack Query loads the data, and Chart.js draws the statistics. `src/ui/main.tsx` lists the pages. The frame around them comes from the shared parts.
 
-**Shared parts.** [`worker-kit`](worker-kit/README.md) holds what other Workers can use too: the login check, the oRPC endpoint and its client, the frame of the dashboard, the Vite configuration and signed tokens for tests.
+**Shared parts.** [`app-kit`](app-kit/README.md) holds what other Workers can use too: the login check, the oRPC endpoint and its client, the frame of the dashboard, the Vite configuration and signed tokens for tests.
 
 ## Bindings
 

@@ -12,7 +12,7 @@ import { style } from "@react-spectrum/s2/style" with { type: "macro" };
 import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Device } from "../../contract";
-import { Block, Page, PageAction, Row, Rows } from "../../../worker-kit/react";
+import { Block, Page, PageAction, Row, Rows } from "../../../app-kit/react";
 import { api, useReasonNames } from "../api";
 import { Decision, DomainForm, FormDialog } from "../components";
 
