@@ -1,3 +1,12 @@
+.astryx-top-nav-heading[href="/"] span {
+  font-size: clamp(24px, 2.2vw, 28px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  padding-inline-end: 0.04em;
+  text-decoration: none;
+}
+
 .dns,
 .flow {
   display: flex;

@@ -14,7 +14,6 @@ import { SignedOutError } from "@sphr2k/app-kit/client";
 import { Button } from "@astryxdesign/core/Button";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { Selector } from "@astryxdesign/core/Selector";
-import { ShieldCheckIcon } from "@heroicons/react/24/outline";
 import { useTheme } from "next-themes";
 import { access } from "./access";
 import { DevicesPage } from "./pages/devices";
@@ -60,7 +59,6 @@ function Frame() {
   return (
     <AppShell
       name="nxdns"
-      logo={<ShieldCheckIcon width={26} />}
       homeHref="/"
       current={path === "/" ? "/analytics" : path}
       navigation={navigation}
